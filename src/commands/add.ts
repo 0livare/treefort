@@ -167,8 +167,9 @@ export async function add(
   // Remember where we were so `wt cd -` can bring us back.
   const from = await currentWorktree()
   if (from && from !== path) await setPrevious(root, from)
-  // Bump frecency for the worktree we're entering.
-  await recordAccess(root, path)
+  // Bump frecency for the worktree we're entering. Creation counts as two
+  // visits so a fresh worktree doesn't sink below established ones so fast.
+  await recordAccess(root, path, 2)
 
   // Returned rather than printed: `wt claude` also creates worktrees, and it
   // passes stdout through to Claude rather than to the shell wrapper.

@@ -39,12 +39,16 @@ function frecency(entry: Entry, now: number): number {
   return entry.score / 4
 }
 
-// Record a visit to `path` (+1 score, refresh timestamp) and prune entries for
-// worktrees that no longer exist.
-export async function recordAccess(root: string, path: string): Promise<void> {
+// Record `visits` visits to `path` (+visits score, refresh timestamp) and
+// prune entries for worktrees that no longer exist.
+export async function recordAccess(
+  root: string,
+  path: string,
+  visits = 1,
+): Promise<void> {
   const db = await load(root)
   const entry = db[path] ?? {score: 0, lastAccess: 0}
-  db[path] = {score: entry.score + 1, lastAccess: Date.now()}
+  db[path] = {score: entry.score + visits, lastAccess: Date.now()}
 
   const live = new Set((await listWorktrees()).map((w) => w.path))
   const pruned: Db = {}

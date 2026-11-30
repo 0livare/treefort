@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -1168,4 +1169,14 @@ test('rename works on a locked worktree', async () => {
   const res = await wt(repo, 'rename', 'locked', 'unlocked')
   expect(res.code).toBe(0)
   expect(existsSync(join(repo, '.worktrees', 'unlocked'))).toBe(true)
+})
+
+test('add records creation as two frecency visits', async () => {
+  const repo = await makeRepo()
+  const res = await wt(repo, 'add', 'feature')
+  expect(res.code).toBe(0)
+  const db = JSON.parse(
+    readFileSync(join(repo, '.git', 'wt', 'frecency.json'), 'utf8'),
+  )
+  expect(db[realpathSync(res.stdout)].score).toBe(2)
 })
