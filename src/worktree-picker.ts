@@ -15,6 +15,18 @@ export function currentWorktreeFirst(worktrees: Worktree[]): Worktree[] {
   ]
 }
 
+// Keep the root worktree out of the top `depth` slots: when it ranks higher,
+// move it down to index `depth`; when it already ranks lower, leave it there.
+// Only applies when there are more than `depth` worktrees.
+export function demoteRoot(worktrees: Worktree[], depth = 3): Worktree[] {
+  const rootIndex = worktrees.findIndex((w) => w.isMain)
+  if (rootIndex < 0 || rootIndex >= depth || worktrees.length <= depth) {
+    return worktrees
+  }
+  const rest = worktrees.filter((_, index) => index !== rootIndex)
+  return [...rest.slice(0, depth), worktrees[rootIndex], ...rest.slice(depth)]
+}
+
 export type WorktreePickerState = {
   order: string[]
   selectedPath: string

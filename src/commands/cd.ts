@@ -12,6 +12,7 @@ import {getPrevious, setPrevious} from '../prev'
 import {confirm, isInteractive} from '../select'
 import {
   currentWorktreeFirst,
+  demoteRoot,
   pickerState,
   pickWorktree,
   restorePickerState,
@@ -72,7 +73,8 @@ export async function cd(
 }
 
 // Interactive picker, with the current worktree first and the rest ordered by
-// frecency. A bare root isn't offered (nothing to work in there). Returns the
+// frecency — except the root worktree, which never ranks in the top 3. A bare
+// root isn't offered (nothing to work in there). Returns the
 // chosen path, or null if cancelled.
 async function pick(
   worktrees: Worktree[],
@@ -90,7 +92,7 @@ async function pick(
   const ranked = state
     ? restorePickerState(pickable, state)
     : {
-        worktrees: currentWorktreeFirst(await rank(root, pickable)),
+        worktrees: demoteRoot(currentWorktreeFirst(await rank(root, pickable))),
         initialIndex: 0,
       }
   const removePreparation =

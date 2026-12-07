@@ -2,6 +2,7 @@ import {expect, test} from 'bun:test'
 import type {Worktree} from './git'
 import {
   currentWorktreeFirst,
+  demoteRoot,
   pickerState,
   restorePickerState,
 } from './worktree-picker'
@@ -39,6 +40,37 @@ test('preserves ranked picker results when current is already first', () => {
   const worktrees = [worktree('current', true), worktree('feature')]
 
   expect(currentWorktreeFirst(worktrees)).toBe(worktrees)
+})
+
+const paths = (worktrees: Worktree[]) => worktrees.map((w) => w.path)
+
+test('pushes a highly ranked root worktree down to fourth', () => {
+  const worktrees = ['root', 'a', 'b', 'c', 'd'].map((p) => worktree(p))
+
+  expect(paths(demoteRoot(worktrees))).toEqual(['a', 'b', 'c', 'root', 'd'])
+})
+
+test('demotes root even when it is the current worktree', () => {
+  const worktrees = [
+    worktree('root', true),
+    worktree('a'),
+    worktree('b'),
+    worktree('c'),
+  ]
+
+  expect(paths(demoteRoot(worktrees))).toEqual(['a', 'b', 'c', 'root'])
+})
+
+test('leaves a root that already ranks below the top 3 in place', () => {
+  const worktrees = ['a', 'b', 'c', 'd', 'root'].map((p) => worktree(p))
+
+  expect(demoteRoot(worktrees)).toBe(worktrees)
+})
+
+test('leaves root alone when there are fewer than 4 worktrees', () => {
+  const worktrees = ['root', 'a', 'b'].map((p) => worktree(p))
+
+  expect(demoteRoot(worktrees)).toBe(worktrees)
 })
 
 test('restores shared option order and selection in another picker', () => {
