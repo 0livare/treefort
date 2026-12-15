@@ -1,8 +1,6 @@
 # Treefort - git worktrees without the work 🌳
 
-<p align="center">
-<img width="550" alt="treefort interactive worktree selector" src="https://github.com/user-attachments/assets/e6a45bfc-aec8-4868-af10-41ec3e505d56" />
-</p>
+<p align="center"> <img width="550" alt="treefort interactive worktree selector" src="https://github.com/user-attachments/assets/e6a45bfc-aec8-4868-af10-41ec3e505d56" /> </p>
 
 Git worktrees let you check out multiple branches at once, each in its own directory. AI has skyrocketed the use of worktrees so that multiple agents can work simultaneously without stepping on each other's toes.
 
@@ -13,8 +11,7 @@ But the raw `git worktree` commands are clunky. You have manage all the file pat
 - `cd` back and forth between them
 - clean them up yourself when you're done
 
-Treefort makes worktrees effortless. **Add, switch, and remove worktrees in a single
-command and land in the right directory automatically.**
+Treefort makes worktrees effortless. **Add, switch, and remove worktrees in a single command and land in the right directory automatically.**
 
 ```sh
 wt add feature-x     # create it, automatically cd'd into it   --> pwd: <repo>/.worktrees/feature-x
@@ -36,7 +33,6 @@ wt rm                # gone, instantly                         --> pwd: <repo>
   - [🧠 Partial + frecency navigation, like `zoxide` for worktrees](#-partial--frecency-navigation-like-zoxide-for-worktrees)
   - [🎛 An interactive picker, one keystroke away](#-an-interactive-picker-one-keystroke-away)
   - [🌿 Your env files come along for free](#-your-env-files-come-along-for-free)
-  - [🪝 Make every new worktree ready to go](#-make-every-new-worktree-ready-to-go)
   - [⚡ Removal returns _immediately_](#-removal-returns-immediately)
   - [🛟 Branch cleanup that won't lose your work](#-branch-cleanup-that-wont-lose-your-work)
   - [🧹 Sweep up merged work in one shot](#-sweep-up-merged-work-in-one-shot)
@@ -46,7 +42,9 @@ wt rm                # gone, instantly                         --> pwd: <repo>
 - [Installation](#installation)
 - [Usage](#usage)
 - [How the auto-`cd` works](#how-the-auto-cd-works)
-- [Configuration](#configuration)
+- [Config Files](#config-files)
+  - [More Config File Examples](#more-config-file-examples)
+  - [Config Keys](#config-keys)
 - [Requirements](#requirements)
 - [Contributing](#contributing)
 - [Command reference](#command-reference)
@@ -105,16 +103,13 @@ Forgot the name entirely? Just run `wt` with no arguments and pick from a list. 
 wt      # pick a worktree from a list, then automatically cd into it
 ```
 
-Press `d` or Right Arrow in the picker to switch straight to worktree removal;
-press Left Arrow there to return to the worktree picker.
+Press `d` or Right Arrow in the picker to switch straight to worktree removal; press Left Arrow there to return to the worktree picker.
 
 ### 🌿 Your env files come along for free
 
 A fresh worktree only gets what git tracks, so your gitignored `.env` files stay behind and nothing runs. `wt add` fixes that: it scans the main worktree (the root plus three levels down, skipping dotdirs and `node_modules`) and copies every `.env*` file — `.env`, `.env.local`, `.env.<mode>`, and friends — into the new worktree at the same relative path. Anything git already checked out is left untouched. No config, no flags, just a worktree that works on the first `cd`.
 
-### 🪝 Make every new worktree ready to go
-
-Need more than env files? A small [config file](#configuration) picks which gitignored files to copy and which commands to run (`bun install`, `code .`, …) in every new worktree.
+> Need more than env files? Add an optional [config file](#config-files) to specify which files to copy and even auto-run commands (e.g. `npm install`) in every new worktree.
 
 ### ⚡ Removal returns _immediately_
 
@@ -197,19 +192,10 @@ wt install
 
 `wt install` is idempotent. It:
 
-1. Adds `eval "$(command wt shell-init <shell>)"` to your `~/.zshrc` or
-   `~/.bashrc` (detected from `$SHELL`). This defines a `wt` shell function
-   that wraps the binary and performs the actual `cd`
-   > A subprocess can't change its parent shell's directory, so this wrapper is required for the auto-`cd` behavior.
-2. Ensures your global git excludes file ignores treefort's `.worktrees/`
-   directories, so worktrees are ignored in every repo. It appends to
-   `core.excludesfile` if set, otherwise to an existing `~/.config/git/ignore`,
-   and only creates `~/.gitignore_global` when neither exists.
-3. When run inside a git repo, also ignores them in that repo's
-   `.git/info/exclude` (local-only, never committed). Some tools — biome, for
-   one — read a repo's ignore files but not the global excludes, and would
-   otherwise scan the worktrees. Rerun `wt install` in each repo where you
-   want this.
+1. Adds `eval "$(command wt shell-init <shell>)"` to your `~/.zshrc` or `~/.bashrc` (detected from `$SHELL`). This defines a `wt` shell function that wraps the binary and performs the actual `cd`
+> A subprocess can't change its parent shell's directory, so this wrapper is required for the auto-`cd` behavior.
+2. Ensures your global git excludes file ignores treefort's `.worktrees/` directories, so worktrees are ignored in every repo. It appends to `core.excludesfile` if set, otherwise to an existing `~/.config/git/ignore`, and only creates `~/.gitignore_global` when neither exists.
+3. When run inside a git repo, also ignores them in that repo's `.git/info/exclude` (local-only, never committed). Some tools — biome, for one — read a repo's ignore files but not the global excludes, and would otherwise scan the worktrees. Rerun `wt install` in each repo where you want this.
 
 After running it, open a new shell or `source` your rc file.
 
@@ -231,13 +217,11 @@ wt help
 wt add feature-x
 ```
 
-That's the gist. Every command, its aliases, and every flag are documented in
-the [Command reference](#command-reference) at the bottom of this README.
+That's the gist. Every command, its aliases, and every flag are documented in the [Command reference](#command-reference) at the bottom of this README.
 
 ## How the auto-`cd` works
 
-The `wt` binary never changes your shell's directory directly (it can't — it's a
-subprocess). Instead:
+The `wt` binary never changes your shell's directory directly (it can't — it's a subprocess). Instead:
 
 - All human-facing output (progress, the interactive picker, `list`) goes to **stderr**.
 - When a command should move you, the binary prints a single directory path to **stdout**.
@@ -252,86 +236,112 @@ subprocess). Instead:
   }
   ```
 
-Commands whose stdout belongs to something else — `exec`, `claude`, and
-`shell-init` — are passed straight through by the wrapper instead of being
-captured, so the program they run keeps the terminal.
+Commands whose stdout belongs to something else — `exec`, `claude`, and `shell-init` — are passed straight through by the wrapper instead of being captured, so the program they run keeps the terminal.
 
-> Adding a passthrough command means the wrapper changes, so re-run
-> `wt install` (or `source` your rc file) after upgrading.
+> Adding a passthrough command means the wrapper changes, so re-run `wt install` (or `source` your rc file) after upgrading.
 
-## Configuration
+## Config Files
 
-`wt` reads an optional config file from the root worktree. Anything
-[lunarconfig](https://www.npmjs.com/package/lunarconfig) finds for the name
-`treefort` works: `.treefortrc.json`, `.config/treefort.yaml`,
-`treefort.config.ts`, a `"treefort"` field in `package.json`, and so on. Only the repo's own config is read — not
-parent directories or your home directory. Because it's read from the root
-worktree, the file can be committed or kept gitignored for personal settings.
+`wt` supports both per-repo and global config files, as well as a combination of the two (powered by [lunarconfig](https://github.com/0livare/lunarconfig#readme)).
+
+- **Home directory** — `~/.config/treefort.json`, `~/.treefortrc.yaml`, [and so on](https://github.com/0livare/lunarconfig#supported-config-files). 
+   ```json5
+   // ~/.config/treefort.json
+   {
+     postAdd: 'npm install', // every repo
+     repos: {
+       '~/dev/work/app': {
+         copy: ['**/.env*', '.vscode'],
+         postAdd: ['pnpm install', 'code .'],
+       },
+     },
+   }
+   ```
+- **The repo's root worktree** — `.config/treefort.toml`, `.treefortrc.json5`, `treefort.config.ts`, a `"treefort"` field in `package.json`, [and so on](https://github.com/0livare/lunarconfig#supported-config-files). Commit it to share settings with your team. Parent directories aren't searched.
+   ```toml
+   # .config/treefort.toml
+   copy = [
+     "**/.env*",          # keep the default env-file copying…
+     ".vscode",           # …plus whole directories
+     "config/master.key",
+   ]
+   postAdd = ["npm install", "code ."]
+   ```
+
+If there are conflicts, the home directory `repos` entry beats the in-repo file, which beats the home defaults.
+
+### More Config File Examples
 
 ```yaml
-# .config/treefort.yaml
-copy:
-  - "**/.env*"           # keep the default env-file copying…
-  - .vscode              # …plus whole directories
-  - config/master.key
+# .treefortrc.yaml
+copy: "**/.env*"   # a single string works anywhere a list does
 postAdd:
-  - bun install
-  - code .
+  - pnpm install
+  - pnpm build
 ```
 
-- **`copy`** — globs, relative to the root worktree, of files to copy into each
-  new worktree. Setting it **replaces** the default `.env*` copying, so list
-  `"**/.env*"` yourself to keep it; `copy: []` copies nothing. A pattern that
-  names a directory copies everything in it. Files git already checked out are
-  never overwritten. The scan skips `.git`, `node_modules`, and other
-  worktrees.
-- **`postAdd`** — shell commands run in order inside the new worktree, after
-  copying, via `sh -c`. They get `WT_PATH`, `WT_ROOT` and `WT_BRANCH` in their
-  environment. Output goes to stderr (stdout is reserved for the auto-`cd`).
-  The first failing command stops the rest, but the worktree is kept and you
-  still land in it.
+```ts
+// treefort.config.ts
+export default {
+  copy: ['**/.env*', '.idea'],
+  postAdd: 'npm install',
+}
+```
 
-Either key also accepts a single string instead of a list. An invalid config
-makes `wt add` fail before it creates anything.
+```ts
+// ~/.config/treefort.ts: code can build the repos map for you
+import {homedir} from 'node:os'
 
-> `postAdd` runs commands from the repo's config, and JS/TS config files are
-> executed when loaded — the same trust you give a repo's `package.json`
-> scripts.
+const workRepos = ['app', 'api', 'web'].map(
+  (name) => `${homedir()}/dev/work/${name}`,
+)
+
+export default {
+  postAdd: 'bun install',
+  repos: Object.fromEntries(
+    workRepos.map((repo) => [repo, {postAdd: ['pnpm install', 'code .']}]),
+  ),
+}
+```
+
+```jsonc
+// package.json
+{
+  "name": "my-app",
+  "treefort": {"postAdd": "npm ci"}
+}
+```
+
+### Config Keys
+
+- **`copy`** — globs, relative to the root worktree, of files to copy into each new worktree. Setting it **replaces** the default `.env*` copying, so list `"**/.env*"` yourself to keep it; `copy: []` copies nothing. A pattern that names a directory copies everything in it. Files git already checked out are never overwritten. The scan skips `.git`, `node_modules`, and other worktrees.
+- **`postAdd`** — shell commands run in order inside the new worktree, after copying, via `sh -c`. They get `WT_PATH`, `WT_ROOT` and `WT_BRANCH` in their environment. Output goes to stderr (stdout is reserved for the auto-`cd`). The first failing command stops the rest, but the worktree is kept and you still land in it.
+
+Either key also accepts a single string instead of a list. An invalid config makes `wt add` fail before it creates anything.
+
+> `postAdd` runs commands from the repo's config, and JS/TS config files are executed when loaded — the same trust you give a repo's `package.json` scripts.
 
 ## Requirements
 
-- **[Bun](https://bun.sh/docs/installation)** installed globally — `wt` runs
-  straight from TypeScript, no build step
+- **[Bun](https://bun.sh/docs/installation)** installed globally — `wt` runs straight from TypeScript, no build step
 - **git 2.13+** (anything remotely modern)
-- **zsh or bash** for the auto-`cd` shell wrapper and tab completion. Other
-  shells can still use the binary directly; `wt shell-init` prints the wrapper
-  to port
+- **zsh or bash** for the auto-`cd` shell wrapper and tab completion. Other shells can still use the binary directly; `wt shell-init` prints the wrapper to port
 - macOS or Linux
 
 ## Contributing
 
-Bug reports and pull requests are welcome. See
-[CONTRIBUTING.md](CONTRIBUTING.md) for local setup, the typecheck/lint/test
-gate, the project conventions, and how to regenerate the table of contents at
-the top of the README.
+Bug reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for local setup, the typecheck/lint/test gate, the project conventions, and how to regenerate the table of contents at the top of the README.
 
 ## Command reference
 
 ### wt cd
 
-Move to a worktree and land in its directory. `cd` is `wt`'s default command, so
-`wt <name>` is shorthand for `wt cd <name>` and bare `wt` opens the picker.
+Move to a worktree and land in its directory. `cd` is `wt`'s default command, so `wt <name>` is shorthand for `wt cd <name>` and bare `wt` opens the picker.
 
-- **Bare `wt`** (no target) opens the interactive picker, ordered by frecency
-  with the cursor on the top worktree that isn't the current one. In a repo with
-  only the root worktree it tells you to run `wt add` instead.
-- **`wt cd <name>`** resolves the target by exact name or branch first, then by
-  fuzzy partial match; when several match, the highest-**frecency** one wins
-  (how _frequently_ and _recently_ you've visited it). No match offers to create
-  a worktree with that name (interactive only).
+- **Bare `wt`** (no target) opens the interactive picker, ordered by frecency with the cursor on the top worktree that isn't the current one. In a repo with only the root worktree it tells you to run `wt add` instead.
+- **`wt cd <name>`** resolves the target by exact name or branch first, then by fuzzy partial match; when several match, the highest-**frecency** one wins (how _frequently_ and _recently_ you've visited it). No match offers to create a worktree with that name (interactive only).
 - **`wt cd -`** (or `wt -`) toggles back to the previous worktree, like `cd -`.
-- **`wt cd @`**, **`wt cd root`**, **`wt @`**, **`wt root`** all go to the main
-  (root) worktree.
+- **`wt cd @`**, **`wt cd root`**, **`wt @`**, **`wt root`** all go to the main (root) worktree.
 
 ```sh
 wt cd feature-x
@@ -342,39 +352,24 @@ wt @               # root worktree
 
 ### wt add
 
-Create a worktree — and its branch, unless it already exists — copy over
-gitignored env files, and `cd` into it. Usage: `wt add [name] [start-point]`.
+Create a worktree — and its branch, unless it already exists — copy over gitignored env files, and `cd` into it. Usage: `wt add [name] [start-point]`.
 
 When a `name` is given, the branch is resolved in this order:
 
 - an existing **local** branch is checked out as-is (a start-point is rejected);
-- a branch that only exists **on a remote** is checked out as a local tracking
-  branch (a branch on multiple remotes errors and asks you to pick
-  `remote/branch`);
-- otherwise a **new branch** is forked off `main` (or `master` when the
-  repository has no `main`) — even when you run this from inside another
-  worktree.
+- a branch that only exists **on a remote** is checked out as a local tracking branch (a branch on multiple remotes errors and asks you to pick `remote/branch`);
+- otherwise a **new branch** is forked off `main` (or `master` when the repository has no `main`) — even when you run this from inside another worktree.
 
 Extra behavior:
 
-- **`start-point`** bases a new branch off something else. `head` (or `.`) means
-  "off the worktree I'm standing in" (its `HEAD`). It only applies when creating
-  a branch.
-- **No name** (`wt add`) graduates your _current_ branch into its own worktree,
-  freeing the main worktree behind you. It refuses the trunk branch
-  (`main`/`master`).
-- If the wanted branch is held by the main or current worktree, `wt` frees it
-  there first (checks out the trunk or the worktree's own name branch, else
-  detaches). Freeing a **dirty** worktree needs `-f`/`--force`.
-- Gitignored `.env*` files are copied from the main worktree into the new one
-  (bare roots have nothing to copy). A config file's `copy` list replaces
-  this, and its `postAdd` commands run afterward — see
-  [Configuration](#configuration).
+- **`start-point`** bases a new branch off something else. `head` (or `.`) means "off the worktree I'm standing in" (its `HEAD`). It only applies when creating a branch.
+- **No name** (`wt add`) graduates your _current_ branch into its own worktree, freeing the main worktree behind you. It refuses the trunk branch (`main`/`master`).
+- If the wanted branch is held by the main or current worktree, `wt` frees it there first (checks out the trunk or the worktree's own name branch, else detaches). Freeing a **dirty** worktree needs `-f`/`--force`.
+- Gitignored `.env*` files are copied from the main worktree into the new one (bare roots have nothing to copy). A config file's `copy` list replaces this, and its `postAdd` commands run afterward — see [Config Files](#config-files).
 
 **Flags**
 
-- `-f`, `--force` — free the holding worktree even when it has uncommitted
-  changes (its branch is checked out somewhere dirty).
+- `-f`, `--force` — free the holding worktree even when it has uncommitted changes (its branch is checked out somewhere dirty).
 
 ```sh
 wt add feature-x               # new branch off main, cd in
@@ -385,31 +380,18 @@ wt add                         # move the current branch into its own worktree
 
 ### wt rm
 
-Remove a worktree. The directory is deregistered and moved out of the way
-**instantly**, then deleted in the background — the command returns immediately,
-even with a huge `node_modules`. Alias: `wt remove`.
+Remove a worktree. The directory is deregistered and moved out of the way **instantly**, then deleted in the background — the command returns immediately, even with a huge `node_modules`. Alias: `wt remove`.
 
-- **Target** resolves like `wt cd` (exact name/branch, then fuzzy frecency), but
-  because removal is destructive a fuzzy hit asks `Y/n` first, and without a
-  terminal an exact name is required. With **no name** it removes the current
-  worktree or, from the root, opens the picker.
-- **Picker**: Space checks or unchecks the focused row without moving focus.
-  Enter removes only checked rows, or the focused row if none are checked.
-- **Dirty worktrees**: on a terminal `wt` shows the pending changes and asks to
-  remove anyway; non-interactively it errors and points at `--force`. `-f`/
-  `--force` skips the guard.
-- **Branch deletion**: by default `wt` asks whether to delete the branch, with a
-  safety check — do its commits already live on in another local or remote
-  branch (squash merges are detected by patch-equivalence)? The prompt defaults
-  to yes after reporting the result. `-k`/`--keep-branch` never deletes;
-  `-D`/`--force-branch` deletes unconditionally.
+- **Target** resolves like `wt cd` (exact name/branch, then fuzzy frecency), but because removal is destructive a fuzzy hit asks `Y/n` first, and without a terminal an exact name is required. With **no name** it removes the current worktree or, from the root, opens the picker.
+- **Picker**: Space checks or unchecks the focused row without moving focus. Enter removes only checked rows, or the focused row if none are checked.
+- **Dirty worktrees**: on a terminal `wt` shows the pending changes and asks to remove anyway; non-interactively it errors and points at `--force`. `-f`/ `--force` skips the guard.
+- **Branch deletion**: by default `wt` asks whether to delete the branch, with a safety check — do its commits already live on in another local or remote branch (squash merges are detected by patch-equivalence)? The prompt defaults to yes after reporting the result. `-k`/`--keep-branch` never deletes; `-D`/`--force-branch` deletes unconditionally.
 
 **Flags**
 
 - `-f`, `--force` — remove even with uncommitted changes (skip the dirty guard).
 - `-k`, `--keep-branch` — keep the branch (skip the delete-branch prompt).
-- `-D`, `--force-branch` — delete the branch unconditionally, even if commits
-  would be lost.
+- `-D`, `--force-branch` — delete the branch unconditionally, even if commits would be lost.
 
 ```sh
 wt rm feature-x            # remove, then asked about the branch
@@ -421,17 +403,11 @@ wt rm feature-x --force    # remove despite uncommitted changes
 
 ### wt rename
 
-Rename a worktree and — when the branch still carries the worktree's name —
-rename the branch in lockstep, moving the directory too. Alias: `wt mv`. Usage:
-`wt rename [old] <new>`.
+Rename a worktree and — when the branch still carries the worktree's name — rename the branch in lockstep, moving the directory too. Alias: `wt mv`. Usage: `wt rename [old] <new>`.
 
-- **`wt rename <new>`** renames the worktree you're in; **`wt rename <old>
-  <new>`** names both ends explicitly.
-- The worktree stays in its current home (`.worktrees` or `.claude/worktrees`),
-  so a nested name like `feat/x` moves within the same tree. It refuses to
-  rename the root worktree or to a trunk name.
-- Frecency ranking and the `wt cd -` pointer follow the move, and `wt` cds along
-  when you rename the worktree you're standing in.
+- **`wt rename <new>`** renames the worktree you're in; **`wt rename <old> <new>`** names both ends explicitly.
+- The worktree stays in its current home (`.worktrees` or `.claude/worktrees`), so a nested name like `feat/x` moves within the same tree. It refuses to rename the root worktree or to a trunk name.
+- Frecency ranking and the `wt cd -` pointer follow the move, and `wt` cds along when you rename the worktree you're standing in.
 
 ```sh
 wt rename feature-x feature-y
@@ -441,23 +417,11 @@ wt mv feature-x feature-y
 
 ### wt prune
 
-Remove **every** worktree whose branch is already merged into the trunk
-(`main`/`master`) — true merges _and_ squash merges (GitHub's default), which
-plain `git branch --merged` can't see. It asks before deleting each merged
-branch (Enter accepts, since merged means nothing is lost; branches are
-auto-deleted when there's no terminal to ask). Dirty worktrees are skipped
-unless `--force`.
+Remove **every** worktree whose branch is already merged into the trunk (`main`/`master`) — true merges _and_ squash merges (GitHub's default), which plain `git branch --merged` can't see. It asks before deleting each merged branch (Enter accepts, since merged means nothing is lost; branches are auto-deleted when there's no terminal to ask). Dirty worktrees are skipped unless `--force`.
 
-Merges are checked against both the local trunk and its remote-tracking ref
-(e.g. `origin/main`, as of your last fetch). A branch counts as merged when its
-tip is in the trunk, a patch-identical squash landed, or merging it again would
-change nothing.
+Merges are checked against both the local trunk and its remote-tracking ref (e.g. `origin/main`, as of your last fetch). A branch counts as merged when its tip is in the trunk, a patch-identical squash landed, or merging it again would change nothing.
 
-Branches that only _look_ merged — a trunk commit since the branch forked
-touches ≥ 90% of its files and either has a ≥ 90% matching diff (branches with
-20+ changed lines) or names the branch's ticket key (`ABC-123` from
-`feature/abc-123-thing`) — are listed with the matching commit and offered one
-at a time. Without a terminal they're always kept.
+Branches that only _look_ merged — a trunk commit since the branch forked touches ≥ 90% of its files and either has a ≥ 90% matching diff (branches with 20+ changed lines) or names the branch's ticket key (`ABC-123` from `feature/abc-123-thing`) — are listed with the matching commit and offered one at a time. Without a terminal they're always kept.
 
 **Flags**
 
@@ -470,10 +434,7 @@ wt prune --force   # include worktrees with uncommitted changes
 
 ### wt list
 
-List every worktree. Alias: `wt ls`. The current worktree is marked with a bold
-`❯`, worktrees with uncommitted changes are flagged `● dirty`, and — while the
-repo holds both kinds — `◆ claude` marks the ones `wt claude` can address by
-name.
+List every worktree. Alias: `wt ls`. The current worktree is marked with a bold `❯`, worktrees with uncommitted changes are flagged `● dirty`, and — while the repo holds both kinds — `◆ claude` marks the ones `wt claude` can address by name.
 
 ```sh
 wt list
@@ -482,11 +443,7 @@ wt ls
 
 ### wt status
 
-Show everything about the worktree your shell is in: its name, branch (with
-upstream and ahead/behind drift), `HEAD` commit, working-tree state (clean or
-_N_ files changed), and where it sits on disk — plus a footer placing it among
-the repo's other worktrees. A pure read; it never moves your shell. Alias:
-`wt st`.
+Show everything about the worktree your shell is in: its name, branch (with upstream and ahead/behind drift), `HEAD` commit, working-tree state (clean or _N_ files changed), and where it sits on disk — plus a footer placing it among the repo's other worktrees. A pure read; it never moves your shell. Alias: `wt st`.
 
 ```sh
 wt status
@@ -503,14 +460,9 @@ wt root
 
 ### wt exec
 
-Run a command inside a worktree without switching to it. Usage:
-`wt exec [name --] <command>`.
+Run a command inside a worktree without switching to it. Usage: `wt exec [name --] <command>`.
 
-With no target the command runs in the **root** worktree, so `wt exec <command>`
-just works. To aim at another worktree, put its name before a `--` separator;
-everything after `--` is the command, flags and all. The target resolves exactly
-like `wt cd` (`@`/`root` = main, `-` = previous, else exact-then-fuzzy match).
-The command's exit code is forwarded.
+With no target the command runs in the **root** worktree, so `wt exec <command>` just works. To aim at another worktree, put its name before a `--` separator; everything after `--` is the command, flags and all. The target resolves exactly like `wt cd` (`@`/`root` = main, `-` = previous, else exact-then-fuzzy match). The command's exit code is forwarded.
 
 ```sh
 wt exec git pull --ff-only     # runs in the root worktree
@@ -520,10 +472,7 @@ wt exec @ -- git status        # @ is the root worktree
 
 ### wt ff
 
-Fast-forward a worktree's branch from its upstream (`git pull --ff-only`). With
-no target it uses the **root** worktree — a shorthand for
-`wt exec git pull --ff-only`. Any target resolves like `wt cd`. A detached
-`HEAD` (no branch to fast-forward) errors cleanly.
+Fast-forward a worktree's branch from its upstream (`git pull --ff-only`). With no target it uses the **root** worktree — a shorthand for `wt exec git pull --ff-only`. Any target resolves like `wt cd`. A detached `HEAD` (no branch to fast-forward) errors cleanly.
 
 ```sh
 wt ff              # fast-forward the root worktree
@@ -532,9 +481,7 @@ wt ff feature-x    # fast-forward another worktree in place
 
 ### wt detatch
 
-Detach a worktree's `HEAD` at the commit it currently points to, freeing its
-branch without changing the worktree's files. The required target may be the
-worktree name or its checked-out branch.
+Detach a worktree's `HEAD` at the commit it currently points to, freeing its branch without changing the worktree's files. The required target may be the worktree name or its checked-out branch.
 
 ```sh
 wt detatch feature-x
@@ -542,32 +489,14 @@ wt detatch feature-x
 
 ### wt claude
 
-Open a [Claude Code](https://www.anthropic.com/claude-code) session inside a
-worktree, without switching to it. Usage:
-`wt claude [name] [claude-flags]`.
+Open a [Claude Code](https://www.anthropic.com/claude-code) session inside a worktree, without switching to it. Usage: `wt claude [name] [claude-flags]`.
 
-- **No name** opens the worktree you're in; run from the root worktree it opens
-  the interactive picker instead — which includes the root, for a session in the
-  repo itself. A name that has no worktree yet offers to create it.
-- **Outside a git repository** it just runs `claude` in the current directory,
-  forwarding any arguments — so `wt claude` is a safe drop-in for `claude`.
-- The first bare word is the target worktree; every other argument is forwarded
-  to Claude as given. A `--` forwards everything after it verbatim, hyphen or
-  not.
-- `wt claude --help` explains these forwarding rules; `wt claude -- --help`
-  reaches Claude's own help.
-- **`--resume` (or `-r`)** picks from every session in the repo. Claude keys
-  each session to the directory it ran in, so a worktree's sessions never
-  appear in the root's default `claude --resume` list — this flag aggregates
-  them all: the root's, every worktree's, and those of worktrees that have
-  since been removed (resumed from the root instead). A bare name scopes the
-  list to one worktree, and a lone candidate resumes immediately, no picker.
-  `wt claude -- --resume` reaches Claude's own per-directory picker.
-- Claude is always launched from the repo root. A worktree under
-  `.claude/worktrees/` is reopened there by name (via `claude --worktree`); the
-  root opens itself. Any other worktree can't be addressed from the root, so
-  `wt claude` warns and opens the repo root in its place. (This is why `wt add`
-  puts new worktrees under `.claude/worktrees/` in Claude repos.)
+- **No name** opens the worktree you're in; run from the root worktree it opens the interactive picker instead — which includes the root, for a session in the repo itself. A name that has no worktree yet offers to create it.
+- **Outside a git repository** it just runs `claude` in the current directory, forwarding any arguments — so `wt claude` is a safe drop-in for `claude`.
+- The first bare word is the target worktree; every other argument is forwarded to Claude as given. A `--` forwards everything after it verbatim, hyphen or not.
+- `wt claude --help` explains these forwarding rules; `wt claude -- --help` reaches Claude's own help.
+- **`--resume` (or `-r`)** picks from every session in the repo. Claude keys each session to the directory it ran in, so a worktree's sessions never appear in the root's default `claude --resume` list — this flag aggregates them all: the root's, every worktree's, and those of worktrees that have since been removed (resumed from the root instead). A bare name scopes the list to one worktree, and a lone candidate resumes immediately, no picker. `wt claude -- --resume` reaches Claude's own per-directory picker.
+- Claude is always launched from the repo root. A worktree under `.claude/worktrees/` is reopened there by name (via `claude --worktree`); the root opens itself. Any other worktree can't be addressed from the root, so `wt claude` warns and opens the repo root in its place. (This is why `wt add` puts new worktrees under `.claude/worktrees/` in Claude repos.)
 
 ```sh
 wt claude feature-x
@@ -581,15 +510,9 @@ wt claude -- -p 'run the tests'    # no name, forward the prompt verbatim
 
 One-time, idempotent setup. It:
 
-1. Adds `eval "$(command wt shell-init <shell>)"` to your `~/.zshrc` or
-   `~/.bashrc` (detected from `$SHELL`), defining the `wt` shell function that
-   performs the auto-`cd` and enabling tab completion (worktree names for
-   `rm`/`rename`/`cd`/`exec`/`claude`, branch names for `add`).
-2. Ensures your global git excludes ignore treefort's worktree directories, so
-   worktrees are ignored in every repo.
-3. When run inside a repo, also ignores them in that repo's `.git/info/exclude`
-   (local-only, never committed) so tools like Biome don't scan them. Re-run it
-   in each repo where you want that.
+1. Adds `eval "$(command wt shell-init <shell>)"` to your `~/.zshrc` or `~/.bashrc` (detected from `$SHELL`), defining the `wt` shell function that performs the auto-`cd` and enabling tab completion (worktree names for `rm`/`rename`/`cd`/`exec`/`claude`, branch names for `add`).
+2. Ensures your global git excludes ignore treefort's worktree directories, so worktrees are ignored in every repo.
+3. When run inside a repo, also ignores them in that repo's `.git/info/exclude` (local-only, never committed) so tools like Biome don't scan them. Re-run it in each repo where you want that.
 
 ```sh
 wt install
@@ -597,10 +520,7 @@ wt install
 
 ### wt shell-init
 
-Print the shell wrapper and tab completion for
-`eval "$(command wt shell-init <shell>)"`. `shell` is `zsh` or `bash`, defaulting
-from `$SHELL` (then `zsh`). `wt install` wires this up for you; run it directly
-to port the wrapper to another shell.
+Print the shell wrapper and tab completion for `eval "$(command wt shell-init <shell>)"`. `shell` is `zsh` or `bash`, defaulting from `$SHELL` (then `zsh`). `wt install` wires this up for you; run it directly to port the wrapper to another shell.
 
 ```sh
 wt shell-init zsh
@@ -616,8 +536,7 @@ Print the version number. `-v`/`--version` do the same.
 
 ### Global flags
 
-Handled before any command runs, so they work anywhere. The flags each command
-takes are documented under that command above.
+Handled before any command runs, so they work anywhere. The flags each command takes are documented under that command above.
 
 | Flag              | Description              |
 | ----------------- | ------------------------ |

@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import {tmpdir} from 'node:os'
-import {join} from 'node:path'
+import {join, relative} from 'node:path'
 import {encodeProjectPath} from './claude-sessions'
 
 // End-to-end tests that drive the real CLI (bun src/main.ts) as a subprocess
@@ -1262,6 +1262,76 @@ describe('config', () => {
     expect(res.stdout).toBe(join(repo, '.worktrees', 'feature'))
     expect(res.stderr).toContain('exit 3')
     expect(existsSync(join(res.stdout, 'ran.txt'))).toBe(false)
+  })
+
+  // A fresh home dir holding `config` as ~/.config/treefort.json. Only these
+  // tests swap HOME: with an unfamiliar HOME, macOS's xcrun git shim slows
+  // every git call down noticeably.
+  let homeCount = 0
+  function userHome(
+    config: object | ((home: string) => object),
+  ): Record<string, string | undefined> {
+    const home = join(scratch, `home${homeCount++}`)
+    mkdirSync(join(home, '.config'), {recursive: true})
+    const value = typeof config === 'function' ? config(home) : config
+    writeFileSync(join(home, '.config', 'treefort.json'), JSON.stringify(value))
+    return {...ENV, HOME: home, XDG_CONFIG_HOME: join(home, '.config')}
+  }
+  const wtWith = (env: Record<string, string | undefined>, cwd: string) =>
+    run(['bun', MAIN, 'add', 'feature'], cwd, env)
+
+  test('home config applies its defaults to every repo', async () => {
+    const repo = await makeRepo()
+    const env = userHome({postAdd: 'touch from-home.txt'})
+    const res = await wtWith(env, repo)
+    expect(res.code).toBe(0)
+    expect(existsSync(join(res.stdout, 'from-home.txt'))).toBe(true)
+  })
+
+  test('home repos entries override the repo file per key', async () => {
+    const repo = await makeRepo()
+    const other = await makeRepo()
+    writeFileSync(join(repo, 'a.key'), '')
+    writeFileSync(join(repo, 'b.key'), '')
+    wtConfig(repo, {copy: ['a.key'], postAdd: 'touch from-repo.txt'})
+    const env = userHome({
+      copy: [],
+      postAdd: 'touch from-home.txt',
+      repos: {
+        [repo]: {postAdd: 'touch from-entry.txt'},
+        [other]: {postAdd: 'touch wrong-repo.txt'},
+      },
+    })
+
+    const res = await wtWith(env, repo)
+    expect(res.code).toBe(0)
+    const path = res.stdout
+    // copy: the repo file beats the home default; no entry overrides it.
+    expect(existsSync(join(path, 'a.key'))).toBe(true)
+    expect(existsSync(join(path, 'b.key'))).toBe(false)
+    // postAdd: the repos entry beats both the repo file and the home default.
+    expect(existsSync(join(path, 'from-entry.txt'))).toBe(true)
+    expect(existsSync(join(path, 'from-repo.txt'))).toBe(false)
+    expect(existsSync(join(path, 'from-home.txt'))).toBe(false)
+    expect(existsSync(join(path, 'wrong-repo.txt'))).toBe(false)
+  })
+
+  test('repos keys may start with ~/', async () => {
+    const repo = await makeRepo()
+    const env = userHome((home) => ({
+      repos: {[`~/${relative(home, repo)}`]: {postAdd: 'touch hit.txt'}},
+    }))
+    const res = await wtWith(env, repo)
+    expect(res.code).toBe(0)
+    expect(existsSync(join(res.stdout, 'hit.txt'))).toBe(true)
+  })
+
+  test('an invalid home config reports the bad repos key', async () => {
+    const repo = await makeRepo()
+    const env = userHome({repos: {[repo]: {copy: 5}}})
+    const res = await wtWith(env, repo)
+    expect(res.code).toBe(1)
+    expect(res.stderr).toContain(`repos.${repo}.copy`)
   })
 
   test('an invalid config fails before creating anything', async () => {

@@ -6,7 +6,7 @@
       "name": "aws-auth",
       "dependencies": {
         "chalk": "^5.6.2",
-        "lunarconfig": "^0.1.3",
+        "lunarconfig": "^0.2.4",
       },
       "devDependencies": {
         "@biomejs/biome": "^2.5.4",
@@ -125,7 +125,7 @@
 
     "longest-streak": ["longest-streak@2.0.4", "", {}, "sha512-vM6rUVCVUJJt33bnmHiZEvr7wPT78ztX7rojL+LW51bHtLh6HTjx84LA5W4+oa6aKEJA7jJu5LR6vQRBpA5DVg=="],
 
-    "lunarconfig": ["lunarconfig@0.1.3", "", { "dependencies": { "smol-toml": "^1.9.1" }, "peerDependencies": { "jiti": ">=2", "yaml": ">=2" }, "optionalPeers": ["jiti", "yaml"], "bin": { "lunarconfig": "dist/cli.js" } }, "sha512-yTRiX9CF6ERgFvNDc0F3K0FU5MxQ11wAVpXadHBMU3EyJ1s7A+9ls+ErTO8h8B61TA1LILGlmOz1YO6fKqLV7g=="],
+    "lunarconfig": ["lunarconfig@0.2.4", "", { "dependencies": { "smol-toml": "^1.9.1" }, "peerDependencies": { "jiti": ">=2", "yaml": ">=2" }, "optionalPeers": ["jiti", "yaml"], "bin": { "lunarconfig": "dist/cli.js" } }, "sha512-XU3CGvcAVTGIjkAUSOEml651g3iJX2EwcVQmFQRurF50TE1k5tW46huamMY9khdmEl2n7vV4FHhPMKPIlDDaKg=="],
 
     "markdown-table": ["markdown-table@2.0.0", "", { "dependencies": { "repeat-string": "^1.0.0" } }, "sha512-Ezda85ToJUBhM6WGaG6veasyym+Tbs3cMAw/ZhOPqXiYsr0jgocBV3j3nx+4lk47plLlIqjwuTm/ywVI+zjJ/A=="],
 
