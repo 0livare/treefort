@@ -36,6 +36,7 @@ wt rm                # gone, instantly                         --> pwd: <repo>
   - [🧠 Partial + frecency navigation, like `zoxide` for worktrees](#-partial--frecency-navigation-like-zoxide-for-worktrees)
   - [🎛 An interactive picker, one keystroke away](#-an-interactive-picker-one-keystroke-away)
   - [🌿 Your env files come along for free](#-your-env-files-come-along-for-free)
+  - [🪝 Make every new worktree ready to go](#-make-every-new-worktree-ready-to-go)
   - [⚡ Removal returns _immediately_](#-removal-returns-immediately)
   - [🛟 Branch cleanup that won't lose your work](#-branch-cleanup-that-wont-lose-your-work)
   - [🧹 Sweep up merged work in one shot](#-sweep-up-merged-work-in-one-shot)
@@ -45,6 +46,7 @@ wt rm                # gone, instantly                         --> pwd: <repo>
 - [Installation](#installation)
 - [Usage](#usage)
 - [How the auto-`cd` works](#how-the-auto-cd-works)
+- [Configuration](#configuration)
 - [Requirements](#requirements)
 - [Contributing](#contributing)
 - [Command reference](#command-reference)
@@ -109,6 +111,10 @@ press Left Arrow there to return to the worktree picker.
 ### 🌿 Your env files come along for free
 
 A fresh worktree only gets what git tracks, so your gitignored `.env` files stay behind and nothing runs. `wt add` fixes that: it scans the main worktree (the root plus three levels down, skipping dotdirs and `node_modules`) and copies every `.env*` file — `.env`, `.env.local`, `.env.<mode>`, and friends — into the new worktree at the same relative path. Anything git already checked out is left untouched. No config, no flags, just a worktree that works on the first `cd`.
+
+### 🪝 Make every new worktree ready to go
+
+Need more than env files? A small [config file](#configuration) picks which gitignored files to copy and which commands to run (`bun install`, `code .`, …) in every new worktree.
 
 ### ⚡ Removal returns _immediately_
 
@@ -253,6 +259,45 @@ captured, so the program they run keeps the terminal.
 > Adding a passthrough command means the wrapper changes, so re-run
 > `wt install` (or `source` your rc file) after upgrading.
 
+## Configuration
+
+`wt` reads an optional config file from the root worktree. Anything
+[lunarconfig](https://www.npmjs.com/package/lunarconfig) finds for the name
+`treefort` works: `.treefortrc.json`, `.config/treefort.yaml`,
+`treefort.config.ts`, a `"treefort"` field in `package.json`, and so on. Only the repo's own config is read — not
+parent directories or your home directory. Because it's read from the root
+worktree, the file can be committed or kept gitignored for personal settings.
+
+```yaml
+# .config/treefort.yaml
+copy:
+  - "**/.env*"           # keep the default env-file copying…
+  - .vscode              # …plus whole directories
+  - config/master.key
+postAdd:
+  - bun install
+  - code .
+```
+
+- **`copy`** — globs, relative to the root worktree, of files to copy into each
+  new worktree. Setting it **replaces** the default `.env*` copying, so list
+  `"**/.env*"` yourself to keep it; `copy: []` copies nothing. A pattern that
+  names a directory copies everything in it. Files git already checked out are
+  never overwritten. The scan skips `.git`, `node_modules`, and other
+  worktrees.
+- **`postAdd`** — shell commands run in order inside the new worktree, after
+  copying, via `sh -c`. They get `WT_PATH`, `WT_ROOT` and `WT_BRANCH` in their
+  environment. Output goes to stderr (stdout is reserved for the auto-`cd`).
+  The first failing command stops the rest, but the worktree is kept and you
+  still land in it.
+
+Either key also accepts a single string instead of a list. An invalid config
+makes `wt add` fail before it creates anything.
+
+> `postAdd` runs commands from the repo's config, and JS/TS config files are
+> executed when loaded — the same trust you give a repo's `package.json`
+> scripts.
+
 ## Requirements
 
 - **[Bun](https://bun.sh/docs/installation)** installed globally — `wt` runs
@@ -322,7 +367,9 @@ Extra behavior:
   there first (checks out the trunk or the worktree's own name branch, else
   detaches). Freeing a **dirty** worktree needs `-f`/`--force`.
 - Gitignored `.env*` files are copied from the main worktree into the new one
-  (bare roots have nothing to copy).
+  (bare roots have nothing to copy). A config file's `copy` list replaces
+  this, and its `postAdd` commands run afterward — see
+  [Configuration](#configuration).
 
 **Flags**
 

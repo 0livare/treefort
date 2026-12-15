@@ -1,4 +1,4 @@
-import {afterAll, expect, setDefaultTimeout, test} from 'bun:test'
+import {afterAll, describe, expect, setDefaultTimeout, test} from 'bun:test'
 import {
   existsSync,
   mkdirSync,
@@ -1180,3 +1180,101 @@ test('add records creation as two frecency visits', async () => {
   )
   expect(db[realpathSync(res.stdout)].score).toBe(2)
 })
+
+describe('config', () => {
+  const wtConfig = (repo: string, config: unknown) =>
+    writeFileSync(join(repo, '.treefortrc.json'), JSON.stringify(config))
+
+  test('add copies gitignored .env files by default', async () => {
+    const repo = await makeRepo()
+    writeFileSync(join(repo, '.env'), 'SECRET=1\n')
+    const res = await wt(repo, 'add', 'feature')
+    expect(res.code).toBe(0)
+    expect(readFileSync(join(res.stdout, '.env'), 'utf8')).toBe('SECRET=1\n')
+  })
+
+  test('copy globs replace the default .env copying', async () => {
+    const repo = await makeRepo()
+    writeFileSync(join(repo, '.env'), 'SECRET=1\n')
+    mkdirSync(join(repo, '.vscode', 'nested'), {recursive: true})
+    writeFileSync(join(repo, '.vscode', 'nested', 'settings.json'), '{}')
+    mkdirSync(join(repo, 'config'))
+    writeFileSync(join(repo, 'config', 'master.key'), 'key')
+    wtConfig(repo, {copy: ['.vscode', '**/*.key']})
+
+    const res = await wt(repo, 'add', 'feature')
+    expect(res.code).toBe(0)
+    const path = res.stdout
+    expect(existsSync(join(path, '.vscode', 'nested', 'settings.json'))).toBe(
+      true,
+    )
+    expect(readFileSync(join(path, 'config', 'master.key'), 'utf8')).toBe('key')
+    expect(existsSync(join(path, '.env'))).toBe(false)
+  })
+
+  test('copy globs skip other worktrees and never overwrite tracked files', async () => {
+    const repo = await makeRepo()
+    wtConfig(repo, {copy: ['**/*.txt']})
+    expect((await wt(repo, 'add', 'one')).code).toBe(0)
+    writeFileSync(join(repo, 'file.txt'), 'changed in root\n')
+    writeFileSync(join(repo, '.worktrees', 'one', 'only-in-one.txt'), '')
+
+    const res = await wt(repo, 'add', 'two')
+    expect(res.code).toBe(0)
+    expect(readFileSync(join(res.stdout, 'file.txt'), 'utf8')).toBe('hello\n')
+    expect(existsSync(join(res.stdout, 'only-in-one.txt'))).toBe(false)
+    expect(existsSync(join(res.stdout, '.worktrees'))).toBe(false)
+  })
+
+  test('an empty copy list copies nothing', async () => {
+    const repo = await makeRepo()
+    writeFileSync(join(repo, '.env'), 'SECRET=1\n')
+    wtConfig(repo, {copy: []})
+    const res = await wt(repo, 'add', 'feature')
+    expect(res.code).toBe(0)
+    expect(existsSync(join(res.stdout, '.env'))).toBe(false)
+  })
+
+  test('postAdd runs in the new worktree without touching stdout', async () => {
+    const repo = await makeRepo()
+    wtConfig(repo, {
+      postAdd: [
+        'echo "$WT_BRANCH $WT_ROOT" > hook.txt',
+        'pwd >> hook.txt && echo noisy',
+      ],
+    })
+    const res = await wt(repo, 'add', 'feature')
+    expect(res.code).toBe(0)
+    const path = join(repo, '.worktrees', 'feature')
+    expect(res.stdout).toBe(path)
+    expect(res.stderr).toContain('noisy')
+    const lines = readFileSync(join(path, 'hook.txt'), 'utf8')
+      .trim()
+      .split('\n')
+    expect(lines).toEqual([`feature ${repo}`, realpathSync(path)])
+  })
+
+  test('a failing postAdd command stops the rest but keeps the worktree', async () => {
+    const repo = await makeRepo()
+    wtConfig(repo, {postAdd: ['exit 3', 'touch ran.txt']})
+    const res = await wt(repo, 'add', 'feature')
+    expect(res.code).toBe(0)
+    expect(res.stdout).toBe(join(repo, '.worktrees', 'feature'))
+    expect(res.stderr).toContain('exit 3')
+    expect(existsSync(join(res.stdout, 'ran.txt'))).toBe(false)
+  })
+
+  test('an invalid config fails before creating anything', async () => {
+    const repo = await makeRepo()
+    wtConfig(repo, {postAdd: [1]})
+    const res = await wt(repo, 'add', 'feature')
+    expect(res.code).toBe(1)
+    expect(res.stdout).toBe('')
+    expect(res.stderr).toContain('postAdd')
+    expect(await branchExistsIn(repo, 'feature')).toBe(false)
+  })
+})
+
+async function branchExistsIn(repo: string, branch: string): Promise<boolean> {
+  return (await git(repo, 'rev-parse', '--verify', '-q', branch)).code === 0
+}

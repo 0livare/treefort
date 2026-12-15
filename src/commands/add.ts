@@ -1,5 +1,7 @@
 import {mkdir} from 'node:fs/promises'
 import {dirname, join} from 'node:path'
+import {describeConfigError, loadWtConfig, type WtConfig} from '../config'
+import {copyGlobs} from '../copy-files'
 import {copyEnvFiles} from '../env-files'
 import {recordAccess} from '../frecency'
 import {
@@ -19,10 +21,12 @@ import {
   worktreesDir,
 } from '../git'
 import {printError, printInfo, printSuccess} from '../helpers'
+import {runPostAdd} from '../hooks'
 import {setPrevious} from '../prev'
 
 // Create a worktree (and its branch, unless it already exists), copy over env
-// files, and record it as the current/previous worktree. Returns its path.
+// files (or the config's `copy` globs), run the config's `postAdd` commands,
+// and record it as the current/previous worktree. Returns its path.
 export async function add(
   name: string | undefined,
   startPoint: string | undefined,
@@ -35,6 +39,15 @@ export async function add(
     process.exit(1)
   }
   const root = rootWorktree.path
+
+  // Load config up front so a broken file fails before anything is created.
+  let config: WtConfig
+  try {
+    config = await loadWtConfig(root)
+  } catch (e) {
+    printError(describeConfigError(e))
+    process.exit(1)
+  }
 
   let branch = name
   let create: boolean
@@ -160,9 +173,18 @@ export async function add(
   printSuccess(`created ${dir}/${branch}`)
   if (create && track) printSuccess(`  tracking ${base}`)
 
-  // Bring over env files git won't (gitignored .env*), from the main worktree.
-  // A bare root has no working files to copy.
-  if (!rootWorktree.isBare) await copyEnvFiles(root, path)
+  // Bring over files git won't (gitignored .env* by default, or the config's
+  // `copy` globs), from the main worktree. A bare root has no working files.
+  if (!rootWorktree.isBare) {
+    if (config.copy) await copyGlobs(root, path, config.copy)
+    else await copyEnvFiles(root, path)
+  }
+
+  // A failed hook is reported but doesn't undo the worktree: it still exists,
+  // and the user still lands in it to fix things up.
+  if (config.postAdd?.length) {
+    await runPostAdd(config.postAdd, {path, root, branch})
+  }
 
   // Remember where we were so `wt cd -` can bring us back.
   const from = await currentWorktree()

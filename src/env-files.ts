@@ -1,7 +1,6 @@
-import {existsSync} from 'node:fs'
-import {copyFile, mkdir, readdir, stat} from 'node:fs/promises'
-import {dirname, join, relative} from 'node:path'
-import {printSuccess, printWarning} from './helpers'
+import {readdir, stat} from 'node:fs/promises'
+import {join, relative} from 'node:path'
+import {copyIntoWorktree} from './copy-files'
 
 // Env files that git won't carry into a new worktree (they're typically
 // gitignored): `.env`, `.env.local`, `.env.<mode>`, `.env.<mode>.local`, …
@@ -54,19 +53,6 @@ async function scan(
 
     if (!isFile || !ENV_FILE.test(entry.name)) continue
 
-    const rel = relative(fromRoot, full)
-    const dest = join(toRoot, rel)
-    // Never overwrite what git already put in the new worktree.
-    if (existsSync(dest)) continue
-
-    try {
-      await mkdir(dirname(dest), {recursive: true})
-      await copyFile(full, dest)
-      printSuccess(`copied ${rel} from the root worktree`)
-    } catch (e) {
-      printWarning(
-        `could not copy ${rel}: ${e instanceof Error ? e.message : e}`,
-      )
-    }
+    await copyIntoWorktree(fromRoot, toRoot, relative(fromRoot, full))
   }
 }
