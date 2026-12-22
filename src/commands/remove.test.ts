@@ -45,3 +45,11 @@ test('defers preparation errors until the result is consumed', async () => {
 
   expect(await preparation).toEqual({error})
 })
+
+test('a worktree whose directory is gone does not break preparation', async () => {
+  const worktrees = [worktree('root', true), worktree('/no/such/worktree')]
+
+  expect(await prepareRemovePicker(worktrees)).toEqual({
+    value: {worktrees, dirty: new Set()},
+  })
+})

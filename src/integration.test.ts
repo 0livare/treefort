@@ -164,6 +164,33 @@ test('rm deregisters a locked worktree', async () => {
   expect((await git(repo, 'worktree', 'list')).stdout).not.toContain('locked')
 })
 
+test('list and rm cope with a worktree whose directory is gone', async () => {
+  const repo = await makeRepo()
+  const gone = (await wt(repo, 'add', 'gone')).stdout
+  await git(repo, 'worktree', 'lock', gone)
+  rmSync(gone, {recursive: true})
+
+  const list = await wt(repo, 'list')
+  expect(list.stderr).toContain('gone')
+  expect(list.code).toBe(0)
+
+  const res = await wt(repo, 'rm', 'gone', '-k')
+  expect(res.stderr).toContain('removed gone')
+  expect(res.code).toBe(0)
+  expect((await git(repo, 'worktree', 'list')).stdout).not.toContain('gone')
+})
+
+test('prune removes a merged worktree whose directory is gone', async () => {
+  const repo = await makeRepo()
+  const gone = (await wt(repo, 'add', 'gone')).stdout
+  rmSync(gone, {recursive: true})
+
+  const res = await wt(repo, 'prune')
+  expect(res.stderr).toContain('removed gone')
+  expect(res.code).toBe(0)
+  expect((await git(repo, 'worktree', 'list')).stdout).not.toContain('gone')
+})
+
 // A stub `claude` earlier on PATH than any real one, so the tests can assert
 // on the argv wt builds without launching a session.
 const stubBin = join(scratch, 'stub-bin')

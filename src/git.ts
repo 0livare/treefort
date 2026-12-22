@@ -228,7 +228,10 @@ export async function worktreeForBranch(
 }
 
 // Uncommitted changes in a worktree as `git status --short` lines (empty = clean).
+// A worktree whose directory was deleted out from under git has nothing left to
+// lose, so it reads as clean — and git can't be spawned in a missing cwd.
 export async function worktreeStatus(worktreePath: string): Promise<string> {
+  if (!existsSync(worktreePath)) return ''
   const {stdout} = await run(['git', 'status', '--short'], worktreePath)
   return stdout
 }
@@ -339,12 +342,17 @@ export async function unlockWorktree(worktreePath: string): Promise<void> {
 
 // Instantly retire a worktree: move it into the state dir's trash via a same-fs
 // rename (so the caller returns without waiting on the delete), deregister it,
-// then let a detached rm -rf finish the slow filesystem delete. False = rename
-// failed.
+// then let a detached rm -rf finish the slow filesystem delete. If the directory
+// is already gone, only the registration needs clearing. False = rename failed.
 export async function trashWorktree(
   root: string,
   worktreePath: string,
 ): Promise<boolean> {
+  if (!existsSync(worktreePath)) {
+    await unlockWorktree(worktreePath)
+    await pruneWorktrees()
+    return true
+  }
   const trashDir = join(await stateDir(root), 'trash')
   await mkdir(trashDir, {recursive: true})
   const trashed = join(trashDir, `${basename(worktreePath)}-${Date.now()}`)
