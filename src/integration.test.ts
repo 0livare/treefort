@@ -1193,6 +1193,67 @@ describe('config', () => {
     expect(readFileSync(join(res.stdout, '.env'), 'utf8')).toBe('SECRET=1\n')
   })
 
+  // A repo whose root and `parent` worktree disagree on .env, and where each
+  // also has an env file the other lacks.
+  async function repoWithParent(): Promise<{repo: string; parent: string}> {
+    const repo = await makeRepo()
+    writeFileSync(join(repo, '.gitignore'), '.env*\n.worktrees\n')
+    await git(repo, 'add', '.')
+    await git(repo, 'commit', '-q', '-m', 'ignore env files')
+    const parent = (await wt(repo, 'add', 'parent')).stdout
+    writeFileSync(join(repo, '.env'), 'FROM=root\n')
+    writeFileSync(join(repo, '.env.root'), 'root\n')
+    writeFileSync(join(parent, '.env'), 'FROM=parent\n')
+    writeFileSync(join(parent, '.env.parent'), 'parent\n')
+    return {repo, parent}
+  }
+
+  function expectParentThenRoot(path: string): void {
+    expect(readFileSync(join(path, '.env'), 'utf8')).toBe('FROM=parent\n')
+    expect(existsSync(join(path, '.env.parent'))).toBe(true)
+    expect(existsSync(join(path, '.env.root'))).toBe(true)
+  }
+
+  test('add with head copies from the current worktree, then the root', async () => {
+    const {parent} = await repoWithParent()
+    const res = await wt(parent, 'add', 'child', 'head')
+    expect(res.code).toBe(0)
+    expectParentThenRoot(res.stdout)
+    expect(res.stderr).toContain('copied .env from the parent worktree')
+    expect(res.stderr).toContain('copied .env.root from the root worktree')
+  })
+
+  test('add with a branch start-point copies from its worktree first', async () => {
+    const {repo} = await repoWithParent()
+    const res = await wt(repo, 'add', 'child', 'parent')
+    expect(res.code).toBe(0)
+    expectParentThenRoot(res.stdout)
+  })
+
+  test('copy globs prefer the base worktree too', async () => {
+    const {repo} = await repoWithParent()
+    wtConfig(repo, {copy: ['.env*']})
+    const res = await wt(repo, 'add', 'child', 'parent')
+    expect(res.code).toBe(0)
+    expectParentThenRoot(res.stdout)
+  })
+
+  test('add of a branch held by the current worktree copies from it first', async () => {
+    const {parent} = await repoWithParent()
+    await git(parent, 'checkout', '-q', '-b', 'spinoff')
+    const res = await wt(parent, 'add')
+    expect(res.code).toBe(0)
+    expectParentThenRoot(res.stdout)
+  })
+
+  test('add off the trunk ignores the worktree it is run from', async () => {
+    const {parent} = await repoWithParent()
+    const res = await wt(parent, 'add', 'child')
+    expect(res.code).toBe(0)
+    expect(readFileSync(join(res.stdout, '.env'), 'utf8')).toBe('FROM=root\n')
+    expect(existsSync(join(res.stdout, '.env.parent'))).toBe(false)
+  })
+
   test('copy globs replace the default .env copying', async () => {
     const repo = await makeRepo()
     writeFileSync(join(repo, '.env'), 'SECRET=1\n')

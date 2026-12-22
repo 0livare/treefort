@@ -107,7 +107,7 @@ Press `d` or Right Arrow in the picker to switch straight to worktree removal; p
 
 ### 🌿 Your env files come along for free
 
-A fresh worktree only gets what git tracks, so your gitignored `.env` files stay behind and nothing runs. `wt add` fixes that: it scans the main worktree (the root plus three levels down, skipping dotdirs and `node_modules`) and copies every `.env*` file — `.env`, `.env.local`, `.env.<mode>`, and friends — into the new worktree at the same relative path. Anything git already checked out is left untouched. No config, no flags, just a worktree that works on the first `cd`.
+A fresh worktree only gets what git tracks, so your gitignored `.env` files stay behind and nothing runs. `wt add` fixes that: it scans the main worktree (the root plus three levels down, skipping dotdirs and `node_modules`) and copies every `.env*` file — `.env`, `.env.local`, `.env.<mode>`, and friends — into the new worktree at the same relative path. If the new worktree is based on another worktree (say, `wt add <name> head`), that worktree's files are used first, and the main worktree fills in whatever it doesn't have. Anything git already checked out is left untouched. No config, no flags, just a worktree that works on the first `cd`.
 
 > Need more than env files? Add an optional [config file](#config-files) to specify which files to copy and even auto-run commands (e.g. `npm install`) in every new worktree.
 
@@ -314,7 +314,7 @@ export default {
 
 ### Config Keys
 
-- **`copy`** — globs, relative to the root worktree, of files to copy into each new worktree. Setting it **replaces** the default `.env*` copying, so list `"**/.env*"` yourself to keep it; `copy: []` copies nothing. A pattern that names a directory copies everything in it. Files git already checked out are never overwritten. The scan skips `.git`, `node_modules`, and other worktrees.
+- **`copy`** — globs, relative to the worktree root, of files to copy into each new worktree — from the worktree it's based on first, then from the root worktree for anything still missing. Setting it **replaces** the default `.env*` copying, so list `"**/.env*"` yourself to keep it; `copy: []` copies nothing. A pattern that names a directory copies everything in it. Files git already checked out are never overwritten. The scan skips `.git`, `node_modules`, and other worktrees.
 - **`postAdd`** — shell commands run in order inside the new worktree, after copying, via `sh -c`. They get `WT_PATH`, `WT_ROOT` and `WT_BRANCH` in their environment. Output goes to stderr (stdout is reserved for the auto-`cd`). The first failing command stops the rest, but the worktree is kept and you still land in it.
 
 Either key also accepts a single string instead of a list. An invalid config makes `wt add` fail before it creates anything.
@@ -365,7 +365,7 @@ Extra behavior:
 - **`start-point`** bases a new branch off something else. `head` (or `.`) means "off the worktree I'm standing in" (its `HEAD`). It only applies when creating a branch.
 - **No name** (`wt add`) graduates your _current_ branch into its own worktree, freeing the main worktree behind you. It refuses the trunk branch (`main`/`master`).
 - If the wanted branch is held by the main or current worktree, `wt` frees it there first (checks out the trunk or the worktree's own name branch, else detaches). Freeing a **dirty** worktree needs `-f`/`--force`.
-- Gitignored `.env*` files are copied from the main worktree into the new one (bare roots have nothing to copy). A config file's `copy` list replaces this, and its `postAdd` commands run afterward — see [Config Files](#config-files).
+- Gitignored `.env*` files are copied into the new worktree. When it's based on a branch another worktree has checked out (or on `head`), files come from that worktree first; the main worktree supplies any that are missing (bare roots have nothing to copy). A config file's `copy` list replaces this, and its `postAdd` commands run afterward — see [Config Files](#config-files).
 
 **Flags**
 

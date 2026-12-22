@@ -3,11 +3,14 @@ import {copyFile, mkdir, readdir, stat} from 'node:fs/promises'
 import {dirname, join, relative, sep} from 'node:path'
 import {printSuccess, printWarning} from './helpers'
 
-// Copy one file from the root worktree into a new one, unless git already put
-// something there. Best-effort: a failure warns rather than throws. `rel` is
-// relative to both roots.
+// A worktree to copy files out of: its absolute path and its display name.
+export type CopySource = {path: string; name: string}
+
+// Copy one file from an existing worktree into a new one, unless something is
+// already there. Best-effort: a failure warns rather than throws. `rel` is
+// relative to both worktrees.
 export async function copyIntoWorktree(
-  from: string,
+  from: CopySource,
   to: string,
   rel: string,
 ): Promise<void> {
@@ -15,8 +18,8 @@ export async function copyIntoWorktree(
   if (existsSync(dest)) return
   try {
     await mkdir(dirname(dest), {recursive: true})
-    await copyFile(join(from, rel), dest)
-    printSuccess(`copied ${rel} from the root worktree`)
+    await copyFile(join(from.path, rel), dest)
+    printSuccess(`copied ${rel} from the ${from.name} worktree`)
   } catch (e) {
     printWarning(`could not copy ${rel}: ${e instanceof Error ? e.message : e}`)
   }
@@ -27,7 +30,7 @@ export async function copyIntoWorktree(
 // The walk skips .git, node_modules, and nested repos/worktrees (anything with
 // its own .git), and never follows directory symlinks.
 export async function copyGlobs(
-  from: string,
+  from: CopySource,
   to: string,
   patterns: string[],
 ): Promise<void> {
@@ -36,7 +39,7 @@ export async function copyGlobs(
     return [new Bun.Glob(clean), new Bun.Glob(`${clean}/**`)]
   })
   const matches = (rel: string) => globs.some((g) => g.match(rel))
-  await walk(from, from, async (rel) => {
+  await walk(from.path, from.path, async (rel) => {
     if (matches(rel)) await copyIntoWorktree(from, to, rel)
   })
 }

@@ -11,7 +11,7 @@ import {ConfigError, loadConfig, type StandardSchemaV1} from 'lunarconfig'
 // - the repo's root worktree: `.treefortrc[.ext]`, `treefort.config.<ext>`,
 //   `.config/treefort.<ext>`, a "treefort" field in package.json, ….
 export type WtConfig = {
-  // Globs (relative to the root worktree) copied into each new worktree.
+  // Globs (relative to the worktree root) copied into each new worktree.
   // Replaces the default `.env*` scan when set; `[]` copies nothing.
   copy?: string[]
   // Shell commands run, in order, inside each new worktree after copying.

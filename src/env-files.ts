@@ -1,6 +1,6 @@
 import {readdir, stat} from 'node:fs/promises'
 import {join, relative} from 'node:path'
-import {copyIntoWorktree} from './copy-files'
+import {type CopySource, copyIntoWorktree} from './copy-files'
 
 // Env files that git won't carry into a new worktree (they're typically
 // gitignored): `.env`, `.env.local`, `.env.<mode>`, `.env.<mode>.local`, …
@@ -11,15 +11,18 @@ const MAX_DEPTH = 3
 
 // Copy env files from one worktree into another so a freshly created worktree
 // is usable immediately. Best-effort: a per-file failure warns and continues.
-// `from` and `to` are absolute worktree roots.
-export async function copyEnvFiles(from: string, to: string): Promise<void> {
-  await scan(from, to, from, 0)
+// `to` is the new worktree's absolute path.
+export async function copyEnvFiles(
+  from: CopySource,
+  to: string,
+): Promise<void> {
+  await scan(from.path, to, from, 0)
 }
 
 async function scan(
   dir: string,
   toRoot: string,
-  fromRoot: string,
+  from: CopySource,
   depth: number,
 ): Promise<void> {
   const entries = await readdir(dir, {withFileTypes: true}).catch(() => [])
@@ -47,12 +50,12 @@ async function scan(
       // follow directory symlinks. Descend only while within MAX_DEPTH.
       if (entry.name.startsWith('.') || entry.name === 'node_modules') continue
       if (entry.isSymbolicLink()) continue
-      if (depth < MAX_DEPTH) await scan(full, toRoot, fromRoot, depth + 1)
+      if (depth < MAX_DEPTH) await scan(full, toRoot, from, depth + 1)
       continue
     }
 
     if (!isFile || !ENV_FILE.test(entry.name)) continue
 
-    await copyIntoWorktree(fromRoot, toRoot, relative(fromRoot, full))
+    await copyIntoWorktree(from, toRoot, relative(from.path, full))
   }
 }

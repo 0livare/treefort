@@ -94,9 +94,11 @@ export async function add(
   // With no start-point, always fork off the trunk branch — never whichever
   // branch the root or invoking worktree happens to have checked out.
   let base = startPoint
+  let baseWorktree: Worktree | undefined
   let track = false
   if (base === '.' || base?.toLowerCase() === 'head') {
-    base = worktrees.find((worktree) => worktree.isCurrent)?.head
+    baseWorktree = worktrees.find((worktree) => worktree.isCurrent)
+    base = baseWorktree?.head
     if (!base) {
       printError('could not determine the current worktree HEAD')
       process.exit(1)
@@ -124,6 +126,11 @@ export async function add(
       process.exit(1)
     }
   }
+
+  // The worktree this one is based on, if any: the one that has the start-point
+  // (or, for an existing branch, that branch itself) checked out.
+  const baseBranch = create ? base : branch
+  baseWorktree ??= worktrees.find((w) => w.branch === baseBranch)
 
   const dir = await worktreesDir(root)
   const path = join(root, dir, branch)
@@ -174,10 +181,14 @@ export async function add(
   if (create && track) printSuccess(`  tracking ${base}`)
 
   // Bring over files git won't (gitignored .env* by default, or the config's
-  // `copy` globs), from the main worktree. A bare root has no working files.
-  if (!rootWorktree.isBare) {
-    if (config.copy) await copyGlobs(root, path, config.copy)
-    else await copyEnvFiles(root, path)
+  // `copy` globs). Existing files are never overwritten, so copying from the
+  // base worktree first leaves the root to fill in only what's missing. A bare
+  // root has no working files.
+  for (const source of new Set([baseWorktree ?? rootWorktree, rootWorktree])) {
+    if (source.isBare) continue
+    const from = {path: source.path, name: worktreeName(source)}
+    if (config.copy) await copyGlobs(from, path, config.copy)
+    else await copyEnvFiles(from, path)
   }
 
   // A failed hook is reported but doesn't undo the worktree: it still exists,
