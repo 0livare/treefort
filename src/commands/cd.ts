@@ -11,7 +11,6 @@ import {matchesQuery} from '../match'
 import {getPrevious, setPrevious} from '../prev'
 import {confirm, isInteractive} from '../select'
 import {
-  currentWorktreeFirst,
   demoteRoot,
   pickerState,
   pickWorktree,
@@ -72,33 +71,35 @@ export async function cd(
   process.stdout.write(`${pathInWorktree(dest, current ?? null)}\n`)
 }
 
-// Interactive picker, with the current worktree first and the rest ordered by
-// frecency — except the root worktree, which never ranks in the top 3. A bare
-// root isn't offered (nothing to work in there). Returns the
-// chosen path, or null if cancelled.
+// Interactive picker over every worktree but the current one, which is named
+// above the list instead. Ordered by frecency, except that the root worktree
+// is kept out of the top 3. A bare root isn't offered (nothing to work in
+// there). Returns the chosen path, or null if cancelled.
 async function pick(
   worktrees: Worktree[],
   root: string,
   state?: WorktreePickerState,
   preparation?: RemovePickerPreparation,
 ): Promise<string | null> {
-  const pickable = worktrees.filter((w) => !w.isBare)
-  // Only the root worktree exists — there's nothing else to switch to, so skip
-  // the one-entry picker and tell the user how to make more.
-  if (pickable.every((w) => w.path === root)) {
+  const current = worktrees.find((w) => w.isCurrent)
+  const pickable = worktrees.filter((w) => !w.isBare && !w.isCurrent)
+  // Nothing else to switch to, so skip the empty picker and tell the user how
+  // to make more.
+  if (pickable.length === 0) {
     printInfo('no other worktrees — run `wt add <name>` to create one')
     return null
   }
   const ranked = state
     ? restorePickerState(pickable, state)
     : {
-        worktrees: demoteRoot(currentWorktreeFirst(await rank(root, pickable))),
+        worktrees: demoteRoot(await rank(root, pickable)),
         initialIndex: 0,
       }
   const removePreparation =
     preparation ?? Promise.resolve().then(() => prepareRemovePicker(worktrees))
   const chosen = await pickWorktree(ranked.worktrees, {
     title: 'Switch to worktree',
+    current,
     initialIndex: ranked.initialIndex,
     shortcuts: [
       {
@@ -107,7 +108,8 @@ async function pick(
         label: 'remove',
         run: (selectedIndex) =>
           remove(undefined, {
-            picker: pickerState(ranked.worktrees, selectedIndex),
+            // The current worktree can still be removed, so it leads there.
+            picker: pickerState(ranked.worktrees, selectedIndex, current),
             preparation: removePreparation,
             back: (nextPicker, nextPreparation) =>
               cd(undefined, nextPicker, nextPreparation),

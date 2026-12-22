@@ -16,11 +16,11 @@ export function currentWorktreeFirst(worktrees: Worktree[]): Worktree[] {
 }
 
 // Keep the root worktree out of the top `depth` slots: when it ranks higher,
-// move it down to index `depth`; when it already ranks lower, leave it there.
-// Only applies when there are more than `depth` worktrees.
+// move it down to index `depth` (or last, in a list of exactly `depth`); when it
+// already ranks lower, leave it there. Shorter lists are left alone.
 export function demoteRoot(worktrees: Worktree[], depth = 3): Worktree[] {
   const rootIndex = worktrees.findIndex((w) => w.isMain)
-  if (rootIndex < 0 || rootIndex >= depth || worktrees.length <= depth) {
+  if (rootIndex < 0 || rootIndex >= depth || worktrees.length < depth) {
     return worktrees
   }
   const rest = worktrees.filter((_, index) => index !== rootIndex)
@@ -60,23 +60,34 @@ export function restorePickerState(
   return {worktrees: ordered, initialIndex: Math.max(initialIndex, 0)}
 }
 
+// Snapshot a picker's order and selection for another picker to restore. Pass
+// `first` for a worktree this picker left out but the next one should lead with.
 export function pickerState(
   worktrees: Worktree[],
   selectedIndex: number,
+  first?: Worktree,
 ): WorktreePickerState {
+  const ordered = first ? [first, ...worktrees] : worktrees
   return {
-    order: worktrees.map((worktree) => worktree.path),
+    order: ordered.map((worktree) => worktree.path),
     selectedPath: worktrees[selectedIndex].path,
   }
+}
+
+// The line naming the worktree you're in.
+export function currentWorktreeLine(w: Worktree): string {
+  return chalk.gray(`  (current: ${worktreeName(w)})`)
 }
 
 // Shared interactive worktree picker: NAME/BRANCH column headers, aligned
 // columns, "root" for the main worktree. Used by every worktree prompt so they
 // all look the same. Pass `dirty` (a set of worktree paths) to flag worktrees
-// with uncommitted changes, or `managed` to flag the ones Claude Code can open.
+// with uncommitted changes, `managed` to flag the ones Claude Code can open, or
+// `current` to name the worktree you're in under the title.
 // Returns the chosen worktree, or null on cancel/empty.
 type WorktreePickerOptions = {
   title: string
+  current?: Worktree
   initialIndex?: number
   emptyMessage?: string
   dirty?: Set<string>
@@ -105,7 +116,9 @@ export function pickWorktree(
     items: worktrees,
     initialIndex: opts.initialIndex,
     header: [
+      '',
       chalk.bold(`  ${opts.title}`),
+      ...(opts.current ? [currentWorktreeLine(opts.current)] : []),
       '',
       chalk.dim(
         `${opts.multiple ? '        ' : '     '}${'NAME'.padEnd(width)}   BRANCH`,

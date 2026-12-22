@@ -338,7 +338,7 @@ Bug reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md
 
 Move to a worktree and land in its directory. `cd` is `wt`'s default command, so `wt <name>` is shorthand for `wt cd <name>` and bare `wt` opens the picker.
 
-- **Bare `wt`** (no target) opens the interactive picker, ordered by frecency with the cursor on the top worktree that isn't the current one. In a repo with only the root worktree it tells you to run `wt add` instead.
+- **Bare `wt`** (no target) opens the interactive picker, ordered by frecency, with the root worktree kept out of the top 3. The worktree you're in is named under the title rather than offered in the list. With no other worktree to switch to, it tells you to run `wt add` instead.
 - **`wt cd <name>`** resolves the target by exact name or branch first, then by fuzzy partial match; when several match, the highest-**frecency** one wins (how _frequently_ and _recently_ you've visited it). No match offers to create a worktree with that name (interactive only).
 - **`wt cd -`** (or `wt -`) toggles back to the previous worktree, like `cd -`.
 - **`wt cd @`**, **`wt cd root`**, **`wt @`**, **`wt root`** all go to the main (root) worktree.
