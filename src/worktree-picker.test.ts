@@ -75,19 +75,6 @@ test('names the current worktree', () => {
   expect(Bun.stripANSI(line)).toBe('  (current: feature)')
 })
 
-test('hands off a left-out worktree as the first option', () => {
-  const current = worktree('current', true)
-  const state = pickerState([worktree('b'), worktree('a')], 1, current)
-
-  const restored = restorePickerState(
-    [worktree('a'), worktree('b'), current],
-    state,
-  )
-
-  expect(paths(restored.worktrees)).toEqual(['current', 'b', 'a'])
-  expect(restored.initialIndex).toBe(2)
-})
-
 test('restores shared option order and selection in another picker', () => {
   const original = [
     worktree('feature-c'),

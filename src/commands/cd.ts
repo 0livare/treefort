@@ -106,10 +106,14 @@ async function pick(
         keys: ['d', '\x1b[C'],
         hint: 'd/→',
         label: 'remove',
-        run: (selectedIndex) =>
+        run: () =>
           remove(undefined, {
-            // The current worktree can still be removed, so it leads there.
-            picker: pickerState(ranked.worktrees, selectedIndex, current),
+            // The current worktree can still be removed, so it leads there and
+            // starts out selected, wherever the cursor was in this list.
+            picker: pickerState(
+              current ? [current, ...ranked.worktrees] : ranked.worktrees,
+              0,
+            ),
             preparation: removePreparation,
             back: (nextPicker, nextPreparation) =>
               cd(undefined, nextPicker, nextPreparation),

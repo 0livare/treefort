@@ -130,7 +130,7 @@ export async function remove(
   } else {
     // Flag worktrees with uncommitted changes so the picker can mark them.
     const dirty = prepared?.dirty ?? (await collectDirtyWorktrees(removable))
-    // Preserve the other picker's order and selection when switching modes.
+    // Take the order and selection the other picker handed over, if any.
     const ordered = opts.picker
       ? restorePickerState(removable, opts.picker)
       : {worktrees: currentWorktreeFirst(removable), initialIndex: 0}

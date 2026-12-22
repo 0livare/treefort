@@ -60,16 +60,13 @@ export function restorePickerState(
   return {worktrees: ordered, initialIndex: Math.max(initialIndex, 0)}
 }
 
-// Snapshot a picker's order and selection for another picker to restore. Pass
-// `first` for a worktree this picker left out but the next one should lead with.
+// Snapshot an order and selection for another picker to restore.
 export function pickerState(
   worktrees: Worktree[],
   selectedIndex: number,
-  first?: Worktree,
 ): WorktreePickerState {
-  const ordered = first ? [first, ...worktrees] : worktrees
   return {
-    order: ordered.map((worktree) => worktree.path),
+    order: worktrees.map((worktree) => worktree.path),
     selectedPath: worktrees[selectedIndex].path,
   }
 }
