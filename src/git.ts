@@ -44,6 +44,17 @@ export function claudeWorktreeName(
     : null
 }
 
+// True for a linked worktree the switcher leaves out by default: its directory
+// is gone, or it lives outside the worktrees dirs (e.g. one some other tool
+// made elsewhere on disk).
+export function isStray(root: string, w: Worktree): boolean {
+  if (w.isMain) return false
+  const managed = WORKTREE_DIRS.some((dir) =>
+    w.path.startsWith(join(root, dir) + sep),
+  )
+  return !managed || !existsSync(w.path)
+}
+
 export type Worktree = {
   path: string
   branch: string | null // short name, or null when detached

@@ -180,6 +180,17 @@ test('list and rm cope with a worktree whose directory is gone', async () => {
   expect((await git(repo, 'worktree', 'list')).stdout).not.toContain('gone')
 })
 
+test('cd refuses a worktree whose directory is gone', async () => {
+  const repo = await makeRepo()
+  const gone = (await wt(repo, 'add', 'gone')).stdout
+  rmSync(gone, {recursive: true})
+
+  const res = await wt(repo, 'gone')
+  expect(res.code).toBe(1)
+  expect(res.stdout).toBe('')
+  expect(res.stderr).toContain('wt rm gone')
+})
+
 test('prune removes a merged worktree whose directory is gone', async () => {
   const repo = await makeRepo()
   const gone = (await wt(repo, 'add', 'gone')).stdout

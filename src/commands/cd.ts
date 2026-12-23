@@ -1,6 +1,7 @@
 import {existsSync} from 'node:fs'
 import {rank, recordAccess} from '../frecency'
 import {
+  isStray,
   listWorktrees,
   pathInWorktree,
   type Worktree,
@@ -29,13 +30,17 @@ import {
 // `root`/`@` = main, else exact-then-fuzzy name/branch match); with no target,
 // open the interactive picker. Bare `wt` and `wt <name>` both funnel through
 // here — cd is wt's default command. Prints the chosen path to stdout for the
-// shell wrapper to cd into.
+// shell wrapper to cd into. `all` has the picker include stray worktrees;
+// `picker` and `preparation` carry state over from another picker.
 export async function cd(
   target?: string,
-  picker?: WorktreePickerSnapshot,
-  removePreparation?: RemovePickerPreparation,
+  opts: {
+    all?: boolean
+    picker?: WorktreePickerSnapshot
+    preparation?: RemovePickerPreparation
+  } = {},
 ) {
-  const worktrees = picker?.worktrees ?? (await listWorktrees())
+  const worktrees = opts.picker?.worktrees ?? (await listWorktrees())
   if (worktrees.length === 0) {
     if (target === undefined) process.exit(0) // not a git repo; nothing to pick
     printError('not a git repository')
@@ -48,7 +53,11 @@ export async function cd(
   let created = false
   const dest =
     target === undefined
-      ? await pick(worktrees, root, picker?.state, removePreparation)
+      ? await pick(worktrees, root, {
+          all: opts.all,
+          state: opts.picker?.state,
+          preparation: opts.preparation,
+        })
       : await resolveWorktree({
           target,
           worktrees,
@@ -62,6 +71,15 @@ export async function cd(
         })
   if (dest === null) return // picker cancelled, or create declined
 
+  if (!existsSync(dest)) {
+    const gone = worktrees.find((w) => w.path === dest)
+    const name = gone ? worktreeName(gone) : dest
+    printError(
+      `the directory for ${name} is gone — clean it up with: wt rm ${name}`,
+    )
+    process.exit(1)
+  }
+
   // Remember where we were so `wt cd -` can toggle back, and bump frecency —
   // unless add() just did both while creating the worktree.
   if (!created) {
@@ -74,12 +92,16 @@ export async function cd(
 // Interactive picker over every worktree but the current one, which is named
 // above the list instead. Ordered by frecency, except that the root worktree
 // is kept out of the top 3. A bare root isn't offered (nothing to work in
-// there). Returns the chosen path, or null if cancelled.
+// there), and strays only are with `all` — or when there's nothing else to
+// show. Returns the chosen path, or null if cancelled.
 async function pick(
   worktrees: Worktree[],
   root: string,
-  state?: WorktreePickerState,
-  preparation?: RemovePickerPreparation,
+  opts: {
+    all?: boolean
+    state?: WorktreePickerState
+    preparation?: RemovePickerPreparation
+  },
 ): Promise<string | null> {
   const current = worktrees.find((w) => w.isCurrent)
   const pickable = worktrees.filter((w) => !w.isBare && !w.isCurrent)
@@ -89,19 +111,43 @@ async function pick(
     printInfo('no other worktrees — run `wt add <name>` to create one')
     return null
   }
-  const ranked = state
-    ? restorePickerState(pickable, state)
-    : {
-        worktrees: demoteRoot(await rank(root, pickable)),
-        initialIndex: 0,
-      }
+  const regular = pickable.filter((w) => !isStray(root, w))
+  const canToggle = regular.length > 0 && regular.length < pickable.length
+  const all = opts.all || regular.length === 0
+  const ordered = async (showAll: boolean) =>
+    demoteRoot(await rank(root, showAll ? pickable : regular))
+
+  const ranked = opts.state
+    ? restorePickerState(all ? pickable : regular, opts.state)
+    : {worktrees: await ordered(all), initialIndex: 0}
   const removePreparation =
-    preparation ?? Promise.resolve().then(() => prepareRemovePicker(worktrees))
+    opts.preparation ??
+    Promise.resolve().then(() => prepareRemovePicker(worktrees))
   const chosen = await pickWorktree(ranked.worktrees, {
     title: 'Switch to worktree',
     current,
     initialIndex: ranked.initialIndex,
     shortcuts: [
+      ...(canToggle
+        ? [
+            {
+              keys: ['a'],
+              hint: 'a',
+              label: all ? 'show fewer' : 'show all',
+              // Same picker with the other set, keeping the row under the
+              // cursor selected if it's still there.
+              run: async (selectedIndex: number) => {
+                const selectedPath = ranked.worktrees[selectedIndex].path
+                const order = (await ordered(!all)).map((w) => w.path)
+                await cd(undefined, {
+                  all: !all,
+                  picker: {worktrees, state: {order, selectedPath}},
+                  preparation: removePreparation,
+                })
+              },
+            },
+          ]
+        : []),
       {
         keys: ['d', '\x1b[C'],
         hint: 'd/→',
@@ -115,8 +161,8 @@ async function pick(
               0,
             ),
             preparation: removePreparation,
-            back: (nextPicker, nextPreparation) =>
-              cd(undefined, nextPicker, nextPreparation),
+            back: (picker, preparation) =>
+              cd(undefined, {all, picker, preparation}),
           }),
       },
     ],

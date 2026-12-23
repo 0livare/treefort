@@ -1,3 +1,4 @@
+import {existsSync} from 'node:fs'
 import chalk from './chalk'
 import {type Worktree, worktreeName} from './git'
 import {type SelectShortcut, select} from './select'
@@ -80,7 +81,8 @@ export function currentWorktreeLine(w: Worktree): string {
 // columns, "root" for the main worktree. Used by every worktree prompt so they
 // all look the same. Pass `dirty` (a set of worktree paths) to flag worktrees
 // with uncommitted changes, `managed` to flag the ones Claude Code can open, or
-// `current` to name the worktree you're in under the title.
+// `current` to name the worktree you're in under the title. Worktrees whose
+// directory is gone are always flagged.
 // Returns the chosen worktree, or null on cancel/empty.
 type WorktreePickerOptions = {
   title: string
@@ -109,6 +111,10 @@ export function pickWorktree(
     'NAME'.length,
   )
 
+  const missing = new Set(
+    worktrees.filter((w) => !existsSync(w.path)).map((w) => w.path),
+  )
+
   const selectOpts = {
     items: worktrees,
     initialIndex: opts.initialIndex,
@@ -128,6 +134,7 @@ export function pickWorktree(
       let row = `${worktreeName(w).padEnd(width)}   ${branchLabel(w)}`
       if (opts.managed?.has(w.path)) row += ` ${chalk.blue('◆ claude')}`
       if (opts.dirty?.has(w.path)) row += ` ${chalk.red('✗')}`
+      if (missing.has(w.path)) row += ` ${chalk.red('(missing)')}`
       return row
     },
     emptyMessage: opts.emptyMessage ?? 'No worktrees found',

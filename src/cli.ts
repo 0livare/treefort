@@ -6,6 +6,7 @@ export function parseCliArgs() {
     const {values, positionals} = parseArgs({
       args: process.argv.slice(2),
       options: {
+        all: {type: 'boolean', short: 'a'},
         force: {type: 'boolean', short: 'f'},
         'keep-branch': {type: 'boolean', short: 'k'},
         'force-branch': {type: 'boolean', short: 'D'},

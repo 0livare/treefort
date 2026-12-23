@@ -103,7 +103,7 @@ Forgot the name entirely? Just run `wt` with no arguments and pick from a list. 
 wt      # pick a worktree from a list, then automatically cd into it
 ```
 
-Press `d` or Right Arrow in the picker to switch straight to worktree removal; press Left Arrow there to return to the worktree picker.
+Press `d` or Right Arrow in the picker to switch straight to worktree removal; press Left Arrow there to return to the worktree picker. Press `a` to [show every worktree](#wt-cd), including ones that are missing or live elsewhere on disk.
 
 ### 🌿 Your env files come along for free
 
@@ -339,6 +339,7 @@ Bug reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md
 Move to a worktree and land in its directory. `cd` is `wt`'s default command, so `wt <name>` is shorthand for `wt cd <name>` and bare `wt` opens the picker.
 
 - **Bare `wt`** (no target) opens the interactive picker, ordered by frecency, with the root worktree kept out of the top 3. The worktree you're in is named under the title rather than offered in the list. With no other worktree to switch to, it tells you to run `wt add` instead.
+- **`-a`, `--all`** (or pressing `a` in the picker) shows every worktree `git worktree list` knows about. By default the picker leaves out the ones outside `.worktrees/` and `.claude/worktrees/`, and the ones whose directory is gone — unless there's nothing else to show. Removal always lists them all, so leftovers can be cleaned up.
 - **`wt cd <name>`** resolves the target by exact name or branch first, then by fuzzy partial match; when several match, the highest-**frecency** one wins (how _frequently_ and _recently_ you've visited it). No match offers to create a worktree with that name (interactive only).
 - **`wt cd -`** (or `wt -`) toggles back to the previous worktree, like `cd -`.
 - **`wt cd @`**, **`wt cd root`**, **`wt @`**, **`wt root`** all go to the main (root) worktree.
@@ -348,6 +349,7 @@ wt cd feature-x
 wt reg             # partial match, frecency-ranked
 wt -               # previous worktree
 wt @               # root worktree
+wt -a              # picker, with every worktree
 ```
 
 ### wt add

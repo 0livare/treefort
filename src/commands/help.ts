@@ -175,6 +175,10 @@ export function help() {
   ]
 
   const flags: [string, string][] = [
+    [
+      `${c('-a')}, ${c('--all')}`,
+      'Switcher: include missing worktrees and ones kept elsewhere',
+    ],
     [`${c('-f')}, ${c('--force')}`, 'Skip the dirty-worktree / checkout guard'],
     [
       `${c('-k')}, ${c('--keep-branch')}`,

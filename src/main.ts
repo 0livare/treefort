@@ -103,7 +103,7 @@ async function main() {
         force: cli.values.force,
         keepBranch: cli.values['keep-branch'],
         forceBranch: cli.values['force-branch'],
-        back: (picker, preparation) => cd(undefined, picker, preparation),
+        back: (picker, preparation) => cd(undefined, {picker, preparation}),
       })
       break
     case 'list':
@@ -123,7 +123,7 @@ async function main() {
       break
     case 'cd':
       // Explicit `wt cd [target]`; no target opens the picker.
-      await cd(rest[0])
+      await cd(rest[0], {all: cli.values.all})
       break
     case 'ff':
       await ff(rest[0])
@@ -149,7 +149,7 @@ async function main() {
     default:
       // cd is the default command: bare `wt` (picker), `wt <name>`, `wt -`,
       // `wt @`, and `wt root` all resolve through the same cd path.
-      await cd(command)
+      await cd(command, {all: cli.values.all})
       break
   }
 }
