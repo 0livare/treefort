@@ -1232,6 +1232,57 @@ test('add records creation as two frecency visits', async () => {
   expect(db[realpathSync(res.stdout)].score).toBe(2)
 })
 
+describe('frecency commit recency', () => {
+  const DAY = 24 * 3_600_000
+
+  // Two worktrees last visited days ago, `feat-a` the more visited one.
+  async function staleRepo() {
+    const repo = await makeRepo()
+    const a = realpathSync((await wt(repo, 'add', 'feat-a')).stdout)
+    const b = realpathSync((await wt(repo, 'add', 'feat-b')).stdout)
+    const lastAccess = Date.now() - 3 * DAY
+    writeFileSync(
+      join(repo, '.git', 'wt', 'frecency.json'),
+      JSON.stringify({
+        [a]: {score: 3, lastAccess},
+        [b]: {score: 2, lastAccess},
+      }),
+    )
+    return {repo, a, b}
+  }
+
+  const commitIn = async (dir: string) => {
+    writeFileSync(join(dir, 'work.txt'), 'work\n')
+    await git(dir, 'add', '.')
+    await git(dir, 'commit', '-q', '-m', 'work')
+  }
+
+  test('without commits the more visited worktree wins', async () => {
+    const {repo, a} = await staleRepo()
+    expect((await wt(repo, 'cd', 'feat')).stdout).toBe(a)
+  })
+
+  test('a fresh branch commit counts as recent activity', async () => {
+    const {repo, b} = await staleRepo()
+    await commitIn(b)
+    expect((await wt(repo, 'cd', 'feat')).stdout).toBe(b)
+  })
+
+  test('a commit already on main does not count', async () => {
+    const {repo, a, b} = await staleRepo()
+    await commitIn(b)
+    await git(repo, 'merge', '-q', '--ff-only', 'feat-b')
+    expect((await wt(repo, 'cd', 'feat')).stdout).toBe(a)
+  })
+
+  test('commits order never-visited worktrees among themselves', async () => {
+    const {repo, b} = await staleRepo()
+    writeFileSync(join(repo, '.git', 'wt', 'frecency.json'), '{}')
+    await commitIn(b)
+    expect((await wt(repo, 'cd', 'feat')).stdout).toBe(b)
+  })
+})
+
 describe('config', () => {
   const wtConfig = (repo: string, config: unknown) =>
     writeFileSync(join(repo, '.treefortrc.json'), JSON.stringify(config))

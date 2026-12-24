@@ -438,6 +438,42 @@ export async function trunkRefs(trunk: string): Promise<string[]> {
   return [trunk, ...remotes.map((r) => `${r}/${trunk}`)]
 }
 
+// When each worktree last gained a commit of its own: the commit time (ms) of
+// its HEAD, keyed by worktree path, for worktrees whose HEAD isn't on the
+// trunk yet. A worktree sitting on a trunk commit has no entry, so pulling
+// main never looks like work on a branch. Empty when there's no trunk.
+export async function branchCommitTimes(
+  worktrees: Worktree[],
+): Promise<Map<string, number>> {
+  const times = new Map<string, number>()
+  const heads = [...new Set(worktrees.map((w) => w.head).filter(Boolean))]
+  const trunk = await trunkBranch()
+  if (!trunk || heads.length === 0) return times
+
+  // One walk over everything the worktrees have that the trunk doesn't; a
+  // HEAD that shows up in it is ahead of the trunk.
+  const log = await run([
+    'git',
+    'log',
+    '--format=%H %ct',
+    ...heads,
+    '--not',
+    ...(await trunkRefs(trunk)),
+  ])
+  if (log.code !== 0) return times
+
+  const byHash = new Map<string, number>()
+  for (const line of log.stdout.split('\n').filter(Boolean)) {
+    const [hash, seconds] = line.split(' ')
+    byHash.set(hash, Number(seconds) * 1000)
+  }
+  for (const w of worktrees) {
+    const time = byHash.get(w.head)
+    if (time) times.set(w.path, time)
+  }
+  return times
+}
+
 // The trunk ref (local or remote-tracking) that `branch` is provably merged
 // into — by ancestry, a patch-identical squash, or a merge that would be a
 // no-op — or null. Checks run cheapest first and stop at the first hit.

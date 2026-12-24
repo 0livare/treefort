@@ -93,7 +93,7 @@ wt reg    # matches regularExpressionParser or codeFirstEndpointRegistry or core
 wt cd reg # equivalent. cd is the default command when one isn't specified
 ```
 
-When a fragment matches more than one worktree, `wt` picks the one you actually mean, ranked by **frecency** (how _frequently_ and _recently_ you've visited it). The worktrees you live in float to the top; the ones you forgot about sink.
+When a fragment matches more than one worktree, `wt` picks the one you actually mean, ranked by **frecency** (how _frequently_ and _recently_ you've visited it). Committing on a branch counts as recent activity too, so a worktree you're working in stays fresh even if you haven't `cd`'d into it lately (commits already on `main` don't count). The worktrees you live in float to the top; the ones you forgot about sink.
 
 ### 🎛 An interactive picker, one keystroke away
 
