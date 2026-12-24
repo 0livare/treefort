@@ -1,5 +1,7 @@
-import {promptBranchDelete} from '../branch-delete'
+import {deleteBranchAndReport, promptBranchDelete} from '../branch-delete'
+import chalk from '../chalk'
 import {
+  branchIsSafeToDelete,
   type LikelyMerge,
   likelyMergedCommit,
   listWorktrees,
@@ -17,15 +19,18 @@ import {
   printWarning,
   spinner,
 } from '../helpers'
-import {confirm, isInteractive} from '../select'
+import {confirmBulk, isInteractive, select} from '../select'
 
 // Remove every linked worktree whose branch is already merged into the trunk
 // (main/master, local or remote-tracking) — true merges, squash merges, and
 // merges that would change nothing — asking before deleting each merged
-// branch (auto-deleted when there's no terminal to ask). Branches that only
-// *look* merged (a trunk commit with a ≥ 90% similar diff, or one naming the
-// branch's ticket) are offered one by one, and never removed without a
-// terminal. Dirty worktrees are skipped unless --force.
+// branch. Branches sitting exactly on a trunk ref are never pruned. Branches
+// that only *look* merged (a trunk commit with a ≥ 90% similar diff, or one
+// naming the branch's ticket) are included but never removed without a
+// terminal. With a terminal, all candidates are listed and the user answers
+// yes / no / choose-individually, then the same for deleting their branches;
+// without one, merged worktrees are removed and safe branches auto-deleted.
+// Dirty worktrees are skipped unless --force.
 export async function prune(opts: {force?: boolean}) {
   const worktrees = await listWorktrees()
   if (worktrees.length === 0) {
@@ -70,14 +75,42 @@ export async function prune(opts: {force?: boolean}) {
 
   let removed = 0
   let currentRemoved = false
+  const interactive = isInteractive()
+
+  type Candidate = {
+    w: Worktree
+    safe: boolean
+    reason: string
+    name?: string
+    likely?: LikelyMerge
+  }
+  const candidates: Candidate[] = [
+    ...merged.map(({w, into}) => ({
+      w,
+      safe: true,
+      reason: `merged into ${into}`,
+    })),
+    ...likely.map(({w, match}) => ({
+      w,
+      safe: false,
+      reason: `looks merged: ${describeMatch(match)}`,
+      name: `${worktreeName(w)} looks merged: ${describeMatch(match)}`,
+      likely: match,
+    })),
+  ]
 
   // Dirty guard is checked before trashing, while the dir still exists.
-  const isBlocked = async (w: Worktree) => {
-    if (opts.force || !(await worktreeStatus(w.path))) return false
-    printWarning(
-      `skipped ${worktreeName(w)} — uncommitted changes (use --force)`,
-    )
-    return true
+  const eligible: Candidate[] = []
+  for (const c of candidates) {
+    if (c.likely && !interactive) {
+      printInfo(
+        `kept ${c.name ?? worktreeName(c.w)} — run in a terminal to confirm removal`,
+      )
+    } else if (!opts.force && (await worktreeStatus(c.w.path))) {
+      printWarning(
+        `skipped ${worktreeName(c.w)} — uncommitted changes (use --force)`,
+      )
+    } else eligible.push(c)
   }
 
   const remove = async (w: Worktree) => {
@@ -91,34 +124,64 @@ export async function prune(opts: {force?: boolean}) {
     return true
   }
 
-  for (const {w, into} of merged) {
-    if (await isBlocked(w)) continue
-    if (!(await remove(w))) continue
-    // Merged into trunk ⇒ deleting the branch loses nothing; the prompt's
-    // default reflects that.
-    if (w.branch) {
-      await promptBranchDelete(w.branch, {
-        safe: true,
-        safeReason: `merged into ${into}`,
-      })
+  const deleted: Candidate[] = []
+  if (!interactive) {
+    for (const c of eligible) {
+      if (!(await remove(c.w))) continue
+      if (c.w.branch)
+        await promptBranchDelete(c.w.branch, {
+          safe: true,
+          safeReason: c.reason,
+        })
     }
-  }
+  } else if (eligible.length > 0) {
+    printInfo(
+      `${eligible.length} worktree${eligible.length === 1 ? '' : 's'} to prune:`,
+    )
+    for (const c of eligible) printInfo(`  ${worktreeName(c.w)} — ${c.reason}`)
+    const choice = await confirmBulk('remove all?')
+    let chosen: Candidate[] = choice === 'yes' ? eligible : []
+    if (choice === 'each')
+      chosen =
+        (await select({
+          items: eligible,
+          label: (c) => `${worktreeName(c.w)} — ${c.reason}`,
+          header: [chalk.bold('  Worktrees to remove')],
+          multiple: true,
+          preselected: true,
+        })) ?? []
+    for (const c of chosen) if (await remove(c.w)) deleted.push(c)
 
-  for (const {w, match} of likely) {
-    const name = worktreeName(w)
-    const why = `${name} looks merged: ${describeMatch(match)}`
-    if (!isInteractive()) {
-      printInfo(`kept ${why} — run in a terminal to confirm removal`)
-      continue
+    const withBranch = deleted.filter((c) => c.w.branch)
+    if (withBranch.length > 0) {
+      printInfo(
+        `branches of removed worktree${withBranch.length === 1 ? '' : 's'}:`,
+      )
+      for (const c of withBranch)
+        printInfo(`  ${c.w.branch}${c.safe ? '' : ' — not proven merged'}`)
+      const bChoice = await confirmBulk('delete all branches?')
+      let toDelete: Candidate[] = bChoice === 'yes' ? withBranch : []
+      if (bChoice === 'each')
+        toDelete =
+          (await select({
+            items: withBranch,
+            label: (c) =>
+              `${c.w.branch}${c.safe ? '' : ' — not proven merged'}`,
+            header: [chalk.bold('  Branches to delete')],
+            multiple: true,
+            preselected: true,
+          })) ?? []
+      for (const c of toDelete) {
+        const branch = c.w.branch as string
+        if (c.safe || (await branchIsSafeToDelete(branch))) {
+          await deleteBranchAndReport(branch)
+        } else {
+          printWarning(
+            `kept branch ${branch} — its commits aren't in any other branch`,
+          )
+        }
+      }
     }
-    if (await isBlocked(w)) continue
-    printInfo(why)
-    if (!(await confirm(`remove ${name}?`))) {
-      printInfo(`kept ${name}`)
-      continue
-    }
-    // Not proven merged, so let the branch prompt run its own safety check.
-    if ((await remove(w)) && w.branch) await promptBranchDelete(w.branch)
   }
 
   printInfo(`pruned ${removed} worktree${removed === 1 ? '' : 's'}`)

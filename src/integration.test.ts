@@ -194,12 +194,25 @@ test('cd refuses a worktree whose directory is gone', async () => {
 test('prune removes a merged worktree whose directory is gone', async () => {
   const repo = await makeRepo()
   const gone = (await wt(repo, 'add', 'gone')).stdout
+  await commitFile(gone, 'g.txt', 'g\n', 'work')
+  await git(repo, 'merge', 'gone')
+  await commitFile(repo, 'after.txt', 'a\n', 'after')
   rmSync(gone, {recursive: true})
 
   const res = await wt(repo, 'prune')
   expect(res.stderr).toContain('removed gone')
   expect(res.code).toBe(0)
   expect((await git(repo, 'worktree', 'list')).stdout).not.toContain('gone')
+})
+
+test('prune keeps a worktree whose branch equals the trunk', async () => {
+  const repo = await makeRepo()
+  const fresh = (await wt(repo, 'add', 'fresh')).stdout
+
+  const res = await wt(repo, 'prune')
+  expect(res.code).toBe(0)
+  expect(res.stderr).not.toContain('removed fresh')
+  expect(existsSync(fresh)).toBe(true)
 })
 
 // A stub `claude` earlier on PATH than any real one, so the tests can assert

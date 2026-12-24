@@ -23,6 +23,43 @@ function splitKeys(chunk: string): string[] {
   return keys
 }
 
+export type BulkChoice = 'yes' | 'no' | 'each'
+
+// Raw-mode yes/no/individually prompt on stderr. Enter = yes; esc/ctrl-c = no.
+export async function confirmBulk(question: string): Promise<BulkChoice> {
+  if (!isInteractive()) return 'no'
+
+  tty.write(chalk.bold(`  ${question}`) + chalk.dim(' [Y/n/c(hoose)] '))
+
+  process.stdin.setRawMode(true)
+  process.stdin.resume()
+  process.stdin.setEncoding('utf8')
+
+  return new Promise((resolve) => {
+    const onKey = (key: string) => {
+      let result: BulkChoice | null = null
+      if (key === 'y' || key === 'Y' || key === '\r') result = 'yes'
+      else if (key === 'n' || key === 'N') result = 'no'
+      else if (key === 'c' || key === 'C') result = 'each'
+      else if (key === '\x03' || key === '\x1b') result = 'no'
+      if (result === null) return
+
+      process.stdin.removeListener('data', onKey)
+      process.stdin.setRawMode(false)
+      process.stdin.pause()
+      const shown = {
+        yes: chalk.green('yes'),
+        no: chalk.dim('no'),
+        each: 'choose',
+      }
+      tty.write(`${shown[result]}\n`)
+      resolve(result)
+    }
+
+    process.stdin.on('data', onKey)
+  })
+}
+
 // Leave the terminal usable if we die mid-prompt (cursor shown, raw mode off).
 const restoreTerminal = () => {
   if (process.stdin.isTTY) process.stdin.setRawMode(false)
@@ -44,6 +81,7 @@ export type SelectOptions<T> = {
   shortcuts?: SelectShortcut[]
   initialIndex?: number
   multiple?: boolean
+  preselected?: boolean // multiple: start all checked; none checked = none
   emptyMessage?: string
 }
 
@@ -91,7 +129,9 @@ export async function select<T>(
 
   let cursor = opts.initialIndex ?? 0
   if (cursor < 0 || cursor >= items.length) cursor = 0
-  const selected = new Set<number>()
+  const selected = new Set<number>(
+    opts.preselected ? items.map((_, i) => i) : [],
+  )
 
   const totalLines = header.length + items.length + 2 // + blank + hint
 
@@ -169,7 +209,9 @@ export async function select<T>(
           cleanup()
           resolve(
             opts.multiple
-              ? resolveSelectedItems(items, selected, cursor)
+              ? opts.preselected
+                ? items.filter((_, i) => selected.has(i))
+                : resolveSelectedItems(items, selected, cursor)
               : items[cursor],
           )
           break

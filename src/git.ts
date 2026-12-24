@@ -446,6 +446,14 @@ export async function mergedInto(
   trunk: string,
 ): Promise<string | null> {
   const refs = await trunkRefs(trunk)
+  // A branch sitting exactly on a trunk ref has no work of its own, so it is
+  // "equivalent" to the trunk rather than merged into it — never prune it.
+  const tip = await run(['git', 'rev-parse', `${branch}^{commit}`])
+  for (const ref of refs) {
+    const head = await run(['git', 'rev-parse', `${ref}^{commit}`])
+    if (head.code === 0 && tip.code === 0 && head.stdout === tip.stdout)
+      return null
+  }
   for (const ref of refs) {
     const ancestor = await run([
       'git',
